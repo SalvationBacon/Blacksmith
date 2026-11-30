@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Ember &amp; Anvil</title>
 <style>
+  :root { color-scheme: dark; }
   html, body {
     margin: 0; padding: 0; height: 100%; overflow: hidden;
     background: #140d09; color: #f3e6d2;
@@ -120,6 +121,8 @@ const CONFIG = {
   quenchMinTemp:   0.35,  // average temperature needed to harden on quench
 };
 const C = CONFIG;
+// Respect the system's reduced-motion setting: much gentler screen shake
+if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) CONFIG.shakeStrength *= 0.25;
 // Any value can also be overridden from the URL for quick experiments, e.g. index.html?hammerStrength=1&coolRate=0.05
 for (const [k, v] of new URLSearchParams(location.search)) {
   if (k in CONFIG) CONFIG[k] = typeof CONFIG[k] === 'boolean' ? v === 'true' : parseFloat(v);
