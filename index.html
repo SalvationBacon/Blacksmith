@@ -1,0 +1,1358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1a110c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Ember &amp; Anvil</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: #140d09; color: #f3e6d2;
+    font-family: Georgia, "Times New Roman", serif;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+    touch-action: none; overscroll-behavior: none;
+  }
+  canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; touch-action: none; }
+  .overlay {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    width: min(92vw, 420px); box-sizing: border-box;
+    background: rgba(28, 18, 12, 0.93);
+    border: 1px solid rgba(255, 190, 120, 0.25);
+    border-radius: 18px; padding: 20px 22px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,220,170,0.08);
+    text-align: center;
+  }
+  #start { top: 50%; transform: translate(-50%, -50%); }
+  #grade { bottom: max(14px, env(safe-area-inset-bottom)); padding: 14px 18px 16px; }
+  .hidden { display: none; }
+  h1 { margin: 0 0 4px; font-size: 30px; letter-spacing: 1px; color: #ffcf8a; font-weight: normal; }
+  h2 { margin: 2px 0 2px; font-size: 24px; color: #ffcf8a; font-weight: normal; }
+  .sub { margin: 0 0 14px; opacity: 0.7; font-style: italic; font-size: 14px; }
+  ol { text-align: left; padding-left: 22px; margin: 0 0 18px; font-size: 15px; line-height: 1.45; }
+  ol li { margin-bottom: 6px; }
+  b { color: #ffc070; font-weight: normal; }
+  button {
+    font-family: inherit; font-size: 18px; color: #2a160b;
+    background: linear-gradient(#ffcf7a, #e8913a);
+    border: none; border-radius: 999px; padding: 12px 30px;
+    box-shadow: 0 3px 0 #8a4718, 0 6px 16px rgba(255,140,40,0.35);
+    cursor: pointer; touch-action: manipulation;
+  }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 #8a4718, 0 3px 10px rgba(255,140,40,0.3); }
+  .stars { font-size: 26px; letter-spacing: 4px; color: #ffc45e; text-shadow: 0 0 12px rgba(255,170,60,0.6); }
+  .stars .off { color: rgba(255,220,180,0.18); text-shadow: none; }
+  .flavor { margin: 2px 0 10px; font-style: italic; opacity: 0.8; font-size: 14px; }
+  .rows { display: grid; grid-template-columns: auto auto auto auto; gap: 3px 10px; text-align: left; font-size: 13px; margin: 0 auto 10px; max-width: 340px; justify-content: center; }
+  .rows .v { text-align: right; color: #ffd9a6; }
+  .rows .bad { color: #ff9a7a; }
+  .rows .good { color: #b9e6a0; }
+  .score { font-size: 15px; margin-bottom: 10px; opacity: 0.9; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="start" class="overlay">
+  <h1>Ember &amp; Anvil</h1>
+  <p class="sub">a small forging prototype</p>
+  <ol>
+    <li><b>Tap the furnace</b> to heat the bar. Keep tapping to work the bellows. Watch the colour: red, then orange, yellow, white.</li>
+    <li><b>Tap the anvil</b> to bring the bar out. Then <b>tap the metal</b> to hammer it. It squeezes out toward the nearest open edge.</li>
+    <li>Work it while it glows. <b>Metal that isn't glowing will crack.</b></li>
+    <li>Match the faint outline, then <b>tap the water twice</b> to quench. Quench while it's still glowing.</li>
+  </ol>
+  <button id="startBtn">Light the forge</button>
+</div>
+
+<div id="grade" class="overlay hidden">
+  <div class="stars" id="gStars"></div>
+  <h2 id="gTitle"></h2>
+  <p class="flavor" id="gFlavor"></p>
+  <div class="rows" id="gRows"></div>
+  <div class="score" id="gScore"></div>
+  <button id="againBtn">Forge again</button>
+</div>
+
+<script>
+'use strict';
+
+/* =====================================================================
+   TUNING: tweak the feel here.
+   Temperatures run from 0 (cold) to 1 (white-hot).
+   ===================================================================== */
+const CONFIG = {
+  // --- Heat ---
+  heatRate:        0.55,  // how fast the bar heats in the furnace (higher = faster)
+  fireBase:        0.35,  // furnace fire level with no bellows (0..1)
+  bellowsBoost:    0.18,  // fire added per bellows tap
+  fireDecay:       0.30,  // how fast the fire settles back down (per second)
+  coolRate:        0.085, // how fast the bar cools out of the furnace (higher = shorter working time)
+  thinCoolBoost:   0.8,   // extra cooling for thin metal / edges
+  heatSpread:      2.2,   // how quickly heat spreads along the bar
+
+  // --- Hammer ---
+  hammerStrength:  0.7,   // fraction of spare thickness squeezed out per hit at full heat (main "power" knob)
+  hammerRadius:    5.5,    // hammer face radius in grid cells (bigger = broader, more metal moved per hit)
+  minThickness:    0.2,   // metal can't be thinned below this
+  idealThickness:  0.4,   // starting bar holds exactly enough metal to fill the outline at this thickness
+  settleRate:      2.0,   // how fast hot metal evens out its thickness between hits
+  drawOut:         0.6,   // 0..0.8: how much squeezed metal prefers to flow along the bar's length (draws out the point)
+
+  // --- Temperature thresholds ---
+  crackTemp:       0.30,  // below this a hit can crack the metal (glow starts at about 0.22)
+  softTemp:        0.85,  // at or above this the metal is fully soft
+  crackChance:     1.0,   // multiplier on the crack probability for cold hits
+
+  // --- Feel ---
+  shakeStrength:   7,     // screen shake in pixels on a full-heat hit
+  sparkCount:      26,    // sparks per hot hit
+  hitCooldown:     0.045, // minimum seconds between hits
+  haptics:         true,  // vibrate on hit (Android only; iOS Safari ignores this)
+  volume:          0.8,
+
+  // --- Grading ---
+  crackPenalty:      8,   // score lost per crack
+  maxCrackPenalty:  40,
+  softQuenchPenalty: 10,  // penalty for quenching after the glow is gone
+  quenchMinTemp:   0.35,  // average temperature needed to harden on quench
+};
+const C = CONFIG;
+// Any value can also be overridden from the URL for quick experiments, e.g. index.html?hammerStrength=1&coolRate=0.05
+for (const [k, v] of new URLSearchParams(location.search)) {
+  if (k in CONFIG) CONFIG[k] = typeof CONFIG[k] === 'boolean' ? v === 'true' : parseFloat(v);
+}
+
+/* ===================== Grid / blade geometry ===================== */
+const COLS = 56, ROWS = 150, N = COLS * ROWS;
+const THR = 0.12;          // thickness at which a cell counts as metal
+const U = 3;               // render upsampling per cell
+const TIP_ROW = 8, BLADE_LEN = 134, CX = 28, HW = 11.5, TW = 4.0, PIV_Y = 75;
+
+const m = new Float32Array(N);     // thickness (mass) per cell
+const T = new Float32Array(N);     // temperature per cell
+const shade = new Float32Array(N);
+const target = new Uint8Array(N);
+let targetArea = 0;
+let cracks = [];
+
+function profile(s) {
+  if (s < 0 || s > 1) return -1;
+  if (s < 0.24) return HW * Math.pow(Math.sin((s / 0.24) * Math.PI / 2), 0.75);
+  if (s < 0.66) return HW * (1 - 0.08 * (s - 0.24) / 0.42);
+  if (s < 0.71) { const k = (s - 0.66) / 0.05, e = k * k * (3 - 2 * k); return HW * 0.92 * (1 - e) + TW * e; }
+  if (s > 0.97) return TW * (1 - 0.35 * (s - 0.97) / 0.03);
+  return TW;
+}
+function buildTarget() {
+  targetArea = 0;
+  for (let y = 0; y < ROWS; y++) {
+    const hw = profile((y + 0.5 - TIP_ROW) / BLADE_LEN);
+    for (let x = 0; x < COLS; x++) {
+      const inside = hw > 0 && Math.abs(x + 0.5 - CX) <= hw;
+      target[y * COLS + x] = inside ? 1 : 0;
+      if (inside) targetArea++;
+    }
+  }
+}
+buildTarget();
+
+function resetBar() {
+  m.fill(0); T.fill(0); cracks = [];
+  const cells = [];
+  const bw = 3.9;  // a short, thick billet sitting in the middle of the outline
+  for (let y = 0; y < ROWS; y++) {
+    const s = (y + 0.5 - TIP_ROW) / BLADE_LEN;
+    if (s < 0.22 || s > 0.80) continue;
+    const endS = Math.min(s - 0.22, 0.80 - s) * BLADE_LEN;   // round off the corners a touch
+    const w = endS < 1.5 ? bw - (1.5 - endS) * 0.9 : bw;
+    for (let x = 0; x < COLS; x++) if (Math.abs(x + 0.5 - CX) <= w) cells.push(y * COLS + x);
+  }
+  const m0 = targetArea * C.idealThickness / cells.length;
+  for (const i of cells) { m[i] = m0 * (0.97 + Math.random() * 0.06); T[i] = 0.02; }
+}
+
+/* ===================== Helpers ===================== */
+const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const rand = (a, b) => a + Math.random() * (b - a);
+function plasticity(t) {
+  if (t < C.crackTemp) return 0.02;
+  return Math.max(0.06, smooth(C.crackTemp, C.softTemp, t));
+}
+
+// Heat colour lookup: temperature -> [r,g,b], plus glow amount
+const HEAT_STOPS = [
+  [0.00, 60, 8, 4], [0.22, 60, 8, 4], [0.32, 130, 18, 8], [0.45, 200, 45, 10], [0.58, 240, 100, 20],
+  [0.70, 255, 160, 45], [0.82, 255, 215, 100], [0.93, 255, 245, 190], [1.00, 255, 255, 240]];
+const LUT = new Float32Array(256 * 4);
+for (let i = 0; i < 256; i++) {
+  const t = i / 255;
+  let k = 0; while (k < HEAT_STOPS.length - 2 && t > HEAT_STOPS[k + 1][0]) k++;
+  const a = HEAT_STOPS[k], b = HEAT_STOPS[k + 1], f = clamp((t - a[0]) / (b[0] - a[0]));
+  LUT[i * 4] = lerp(a[1], b[1], f); LUT[i * 4 + 1] = lerp(a[2], b[2], f); LUT[i * 4 + 2] = lerp(a[3], b[3], f);
+  LUT[i * 4 + 3] = smooth(0.2, 0.36, t);
+}
+function heatRGB(t) { const i = (clamp(t) * 255) | 0; return [LUT[i * 4], LUT[i * 4 + 1], LUT[i * 4 + 2], LUT[i * 4 + 3]]; }
+
+/* ===================== Canvas / layout ===================== */
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, dpr = 1, SW = 0, SX = 0;
+let F, MOUTH, TR, cell, ox, oy, anvilTop;
+const statCanvas = document.createElement('canvas');
+const sctx = statCanvas.getContext('2d');
+
+function layout() {
+  W = window.innerWidth; H = window.innerHeight;
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  SW = Math.min(W, H * 0.66); SX = (W - SW) / 2;
+  F = { x: SW * 0.04, y: H * 0.03, w: SW * 0.52, h: H * 0.21 };
+  MOUTH = { x: F.x + F.w * 0.17, y: F.y + F.h * 0.34, w: F.w * 0.64, h: F.h * 0.5 };
+  TR = { x: SW * 0.62, y: H * 0.105, w: SW * 0.34, h: H * 0.13 };
+  anvilTop = H * 0.265;
+  const bottom = H * 0.91;
+  cell = Math.min(((bottom - anvilTop) * 0.96) / ROWS, (SW * 0.86) / COLS);
+  ox = SW / 2 - COLS * cell / 2;
+  oy = anvilTop + ((bottom - anvilTop) - ROWS * cell) / 2;
+  buildStatic();
+}
+
+function poseAnvil() { return { x: ox + CX * cell, y: oy + PIV_Y * cell, r: 0, s: cell }; }
+function poseFurnace() {
+  const half = MOUTH.w * 0.62;
+  return { x: MOUTH.x + MOUTH.w * 0.70, y: MOUTH.y + MOUTH.h * 0.66, r: -Math.PI / 2, s: half / (BLADE_LEN / 2) };
+}
+function poseTrough(dip) {
+  const s = (TR.w * 0.95) / BLADE_LEN;
+  const wy = TR.y + TR.h * 0.30;
+  return { x: TR.x + TR.w * 0.5, y: lerp(wy - TR.h * 0.35, wy + TR.h * 0.17, dip), r: -Math.PI / 2, s };
+}
+function poseShow() { return { x: SW / 2, y: H * 0.31, r: 0, s: Math.min(cell, (H * 0.55) / BLADE_LEN) }; }
+function lerpPose(a, b, t) { return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), r: lerp(a.r, b.r, t), s: lerp(a.s, b.s, t) }; }
+function applyPose(c, p) { c.translate(p.x, p.y); c.rotate(p.r); c.scale(p.s, p.s); c.translate(-CX, -PIV_Y); }
+
+/* ---------- Seeded random for static decoration ---------- */
+let seed = 7;
+const srand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+function mouthPath(c) {
+  const M = MOUTH, rx = M.w / 2, ry = M.h * 0.45;
+  c.beginPath();
+  c.moveTo(M.x, M.y + M.h);
+  c.lineTo(M.x, M.y + ry);
+  c.ellipse(M.x + rx, M.y + ry, rx, ry, 0, Math.PI, Math.PI * 2);
+  c.lineTo(M.x + M.w, M.y + M.h);
+  c.closePath();
+}
+function roundRect(c, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  c.beginPath();
+  c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+
+function buildStatic() {
+  statCanvas.width = canvas.width; statCanvas.height = canvas.height;
+  const c = sctx;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  seed = 7;
+  // Room background
+  c.fillStyle = '#140d09'; c.fillRect(0, 0, W, H);
+  c.translate(SX, 0);
+  let g = c.createLinearGradient(0, 0, 0, H * 0.27);
+  g.addColorStop(0, '#2b1b13'); g.addColorStop(1, '#22150f');
+  c.fillStyle = g; c.fillRect(0, 0, SW, H * 0.27);
+  // stone wall blocks
+  const bh = H * 0.045;
+  for (let row = 0; row * bh < H * 0.27; row++) {
+    const off = (row % 2) * 30;
+    for (let x = -off; x < SW; x += 60) {
+      c.fillStyle = `rgba(${60 + srand() * 25},${38 + srand() * 15},${28 + srand() * 10},0.35)`;
+      roundRect(c, x + 2, row * bh + 2, 56, bh - 4, 4); c.fill();
+    }
+  }
+  // Work floor / bench
+  g = c.createLinearGradient(0, H * 0.25, 0, H);
+  g.addColorStop(0, '#2a1c14'); g.addColorStop(1, '#170f0b');
+  c.fillStyle = g; c.fillRect(0, H * 0.25, SW, H * 0.75);
+  c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 1;
+  for (let x = 0; x < SW; x += SW / 7) { c.beginPath(); c.moveTo(x + srand() * 6, H * 0.25); c.lineTo(x + srand() * 6, H); c.stroke(); }
+  c.fillStyle = 'rgba(0,0,0,0.35)'; c.fillRect(0, H * 0.25, SW, 5);
+
+  // ---- Anvil (top-down) ----
+  const fx = ox + (CX - 17) * cell, fw = 34 * cell, fy = oy + 1 * cell, fh = (ROWS - 3) * cell;
+  // stump
+  c.fillStyle = '#3b2617';
+  roundRect(c, fx - 6 * cell, fy + fh * 0.18, fw + 12 * cell, fh * 0.66, 14 * cell); c.fill();
+  c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 1.5;
+  for (let k = 1; k < 4; k++) { roundRect(c, fx - 6 * cell + k * 1.6 * cell, fy + fh * 0.18 + k * 1.6 * cell, fw + 12 * cell - k * 3.2 * cell, fh * 0.66 - k * 3.2 * cell, 12 * cell); c.stroke(); }
+  // shadow
+  c.fillStyle = 'rgba(0,0,0,0.45)';
+  roundRect(c, fx + 6, fy + 10, fw, fh, 10); c.fill();
+  // face
+  g = c.createLinearGradient(fx, fy, fx + fw, fy + fh);
+  g.addColorStop(0, '#4d525b'); g.addColorStop(0.5, '#3a3e46'); g.addColorStop(1, '#2c2f35');
+  c.fillStyle = g; roundRect(c, fx, fy, fw, fh, 10); c.fill();
+  c.strokeStyle = '#60656e'; c.lineWidth = 2; roundRect(c, fx + 1, fy + 1, fw - 2, fh - 2, 9); c.stroke();
+  c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 2; roundRect(c, fx + 4, fy + 4, fw - 8, fh - 8, 7); c.stroke();
+  // polished sheen + brushed lines
+  g = c.createLinearGradient(fx, fy, fx + fw, fy);
+  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.3, 'rgba(255,255,255,0.05)'); g.addColorStop(0.45, 'rgba(255,255,255,0)');
+  c.fillStyle = g; roundRect(c, fx + 4, fy + 4, fw - 8, fh - 8, 7); c.fill();
+  c.strokeStyle = 'rgba(255,255,255,0.025)'; c.lineWidth = 1;
+  for (let y = fy + 6; y < fy + fh - 6; y += 3) { c.beginPath(); c.moveTo(fx + 6, y); c.lineTo(fx + fw - 6, y + srand() * 2); c.stroke(); }
+  // hardy & pritchel holes
+  c.fillStyle = '#121316';
+  c.fillRect(fx + fw * 0.8, fy + fh * 0.93, fw * 0.1, fw * 0.1);
+  c.beginPath(); c.arc(fx + fw * 0.15, fy + fh * 0.95, fw * 0.035, 0, Math.PI * 2); c.fill();
+
+  // ---- Furnace body ----
+  c.save();
+  const r = F.w * 0.22;
+  c.beginPath();
+  c.moveTo(F.x, F.y + F.h);
+  c.lineTo(F.x, F.y + r);
+  c.quadraticCurveTo(F.x, F.y, F.x + r, F.y);
+  c.lineTo(F.x + F.w - r, F.y);
+  c.quadraticCurveTo(F.x + F.w, F.y, F.x + F.w, F.y + r);
+  c.lineTo(F.x + F.w, F.y + F.h);
+  c.closePath();
+  c.fillStyle = 'rgba(0,0,0,0.4)'; c.save(); c.translate(5, 6); c.fill(); c.restore();
+  g = c.createLinearGradient(F.x, F.y, F.x + F.w, F.y + F.h);
+  g.addColorStop(0, '#7a3a26'); g.addColorStop(1, '#4a2117');
+  c.fillStyle = g; c.fill();
+  c.clip();
+  const brickH = F.h / 9, brickW = F.w / 5;
+  for (let row = 0; row < 10; row++) {
+    const off = (row % 2) * brickW / 2;
+    for (let x = F.x - off; x < F.x + F.w; x += brickW) {
+      c.fillStyle = `rgba(${srand() < 0.5 ? '0,0,0' : '255,170,120'},${srand() * 0.12})`;
+      c.fillRect(x + 1.5, F.y + row * brickH + 1.5, brickW - 3, brickH - 3);
+      c.strokeStyle = 'rgba(25,10,6,0.45)'; c.lineWidth = 1.5;
+      c.strokeRect(x + 0.75, F.y + row * brickH + 0.75, brickW - 1.5, brickH - 1.5);
+    }
+  }
+  c.restore();
+  // arch voussoir
+  c.save();
+  c.lineWidth = MOUTH.w * 0.09; c.strokeStyle = '#8a4a32';
+  mouthPath(c); c.stroke();
+  c.lineWidth = 1.5; c.strokeStyle = 'rgba(30,10,5,0.6)';
+  for (let k = 0; k <= 10; k++) {
+    const a = Math.PI + (k / 10) * Math.PI, rx = MOUTH.w / 2, ry = MOUTH.h * 0.45;
+    const cx = MOUTH.x + rx, cy = MOUTH.y + ry;
+    c.beginPath();
+    c.moveTo(cx + Math.cos(a) * (rx - MOUTH.w * 0.045), cy + Math.sin(a) * (ry - MOUTH.w * 0.045));
+    c.lineTo(cx + Math.cos(a) * (rx + MOUTH.w * 0.045), cy + Math.sin(a) * (ry + MOUTH.w * 0.045));
+    c.stroke();
+  }
+  c.restore();
+  // mouth interior (dark)
+  mouthPath(c); c.fillStyle = '#0d0605'; c.fill();
+  // hearth ledge
+  c.fillStyle = '#5b4a40';
+  roundRect(c, MOUTH.x - MOUTH.w * 0.08, MOUTH.y + MOUTH.h - 2, MOUTH.w * 1.16, F.h * 0.08, 3); c.fill();
+  c.fillStyle = 'rgba(255,255,255,0.08)'; c.fillRect(MOUTH.x - MOUTH.w * 0.08, MOUTH.y + MOUTH.h - 2, MOUTH.w * 1.16, 2);
+
+  c.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+/* ===================== Game state ===================== */
+const state = {
+  phase: 'start',          // start | play | graded
+  fire: C.fireBase,
+  bellowsAnim: 0,
+  shake: 0,
+  quenchArm: 0,
+  hits: 0, heats: 0,
+  lastHit: -1,
+  coldHits: 0,
+  match: { iou: 0, cover: 0, over: 0 },
+  matchTimer: 0,
+  hint: '', hintAlpha: 0,
+  time: 0,
+  quenched: false,
+  quenchTemp: 0,
+};
+const bar = { loc: 'anvil', move: null, q: 0, submerged: false, pose: null, steamDone: false, lastAvgT: 0, maxT: 0 };
+let particles = [], hammers = [], flashes = [], floaters = [], ripples = [];
+
+function newGame() {
+  resetBar();
+  Object.assign(state, { fire: C.fireBase, shake: 0, quenchArm: 0, hits: 0, heats: 0, coldHits: 0, quenched: false, quenchTemp: 0 });
+  Object.assign(bar, { loc: 'anvil', move: null, q: 0, submerged: false, steamDone: false });
+  particles = []; hammers = []; flashes = []; floaters = []; ripples = [];
+  state.match = computeMatch();
+}
+
+/* ===================== Hammering ===================== */
+const distArr = new Int16Array(N);
+const queue = new Int32Array(N);
+
+function strike(gx, gy) {
+  const R = C.hammerRadius, R2 = R * R;
+  const x0 = Math.max(0, Math.floor(gx - R)), x1 = Math.min(COLS - 1, Math.ceil(gx + R));
+  const y0 = Math.max(0, Math.floor(gy - R)), y1 = Math.min(ROWS - 1, Math.ceil(gy + R));
+  const zone = [], fall = [];
+  let mSum = 0, tSum = 0;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const dx = x + 0.5 - gx, dy = y + 0.5 - gy, d2 = dx * dx + dy * dy;
+    const i = y * COLS + x;
+    if (d2 > R2 || m[i] < THR) continue;
+    const f = 1 - d2 / R2;
+    zone.push(i); fall.push(f);
+    mSum += m[i] * f; tSum += T[i] * m[i] * f;
+  }
+  if (mSum < 0.3) return { miss: true };
+  const Tavg = tSum / mSum;
+  const cold = Tavg < C.crackTemp;
+  const plast = plasticity(Tavg);
+
+  let removed = 0, mAfter = 0;
+  for (let k = 0; k < zone.length; k++) {
+    const i = zone[k];
+    const r = Math.max(0, m[i] - C.minThickness) * C.hammerStrength * plast * fall[k];
+    m[i] -= r; removed += r; mAfter += m[i];
+  }
+  mAfter /= zone.length;
+  distribute(zone, removed, Tavg, gx, gy, clamp(mAfter * 0.85, C.minThickness + 0.05, C.idealThickness * 1.15));
+
+  let cracked = false;
+  if (cold) {
+    const p = clamp(0.35 + (C.crackTemp - Tavg) / C.crackTemp * 1.3) * C.crackChance;
+    if (Math.random() < p) { addCrack(gx, gy); cracked = true; }
+  }
+  return { miss: false, Tavg, plast, cold, cracked };
+}
+
+// Squeezed-out metal flows through the bar to the nearest open edge(s) and extends them.
+function distribute(zone, amount, Tsrc, gx, gy, cap) {
+  let remaining = amount;
+  let cand = [];
+  const MAXD = 18;
+  for (let iter = 0; iter < 6 && remaining > 1e-4; iter++) {
+    distArr.fill(-1);
+    let qh = 0, qt = 0;
+    for (const i of zone) { distArr[i] = 0; queue[qt++] = i; }
+    cand = [];
+    while (qh < qt) {
+      const c = queue[qh++], d = distArr[c], cx = c % COLS, cy = (c / COLS) | 0;
+      for (let n = 0; n < 4; n++) {
+        const nx = cx + (n === 0 ? 1 : n === 1 ? -1 : 0), ny = cy + (n === 2 ? 1 : n === 3 ? -1 : 0);
+        if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
+        const j = ny * COLS + nx;
+        if (distArr[j] !== -1) continue;
+        distArr[j] = d + 1;
+        if (m[j] >= THR) { if (d + 1 < MAXD) queue[qt++] = j; }
+        else cand.push(j);
+      }
+    }
+    if (!cand.length) {
+      // deep inside a wide sheet: thicken the ring around the hammer instead
+      let ring = [];
+      for (let k = 0; k < qt; k++) { const j = queue[k]; if (distArr[j] >= 1 && distArr[j] <= 3) ring.push(j); }
+      if (!ring.length) ring = zone;
+      const per = remaining / ring.length;
+      for (const j of ring) deposit(j, per, Tsrc);
+      return;
+    }
+    // effective distance: edges along the bar's length count as "closer" (drawing out)
+    const dEff = new Float32Array(cand.length);
+    let dmin = 1e9;
+    for (let k = 0; k < cand.length; k++) {
+      const j = cand[k];
+      const dx = Math.abs((j % COLS) + 0.5 - gx), dy = Math.abs(((j / COLS) | 0) + 0.5 - gy);
+      dEff[k] = distArr[j] * (1 - C.drawOut * dy / (dx + dy + 1e-6));
+      if (dEff[k] < dmin) dmin = dEff[k];
+    }
+    const sel = [], w = [];
+    let sumW = 0;
+    for (let k = 0; k < cand.length; k++) {
+      if (dEff[k] <= dmin + 2) { const ww = Math.exp(-(dEff[k] - dmin)); sel.push(cand[k]); w.push(ww); sumW += ww; }
+    }
+    let given = 0;
+    const last = iter === 5;
+    for (let k = 0; k < sel.length; k++) {
+      const j = sel[k];
+      const share = remaining * w[k] / sumW;
+      const give = last ? share : Math.min(share, Math.max(0, cap - m[j]));
+      if (give > 0) { deposit(j, give, Tsrc); given += give; }
+    }
+    remaining -= given;
+    cand = sel;
+  }
+  if (remaining > 1e-4 && cand.length) {
+    const per = remaining / cand.length;
+    for (const j of cand) deposit(j, per, Tsrc);
+  }
+}
+function deposit(j, a, Ts) {
+  const mm = m[j];
+  T[j] = mm > 0.001 ? (mm * T[j] + a * Ts) / (mm + a) : Ts;
+  m[j] = mm + a;
+}
+
+function addCrack(gx, gy) {
+  const pts = [];
+  let a = rand(0, Math.PI * 2), x = gx + rand(-1, 1), y = gy + rand(-1, 1);
+  pts.push([x, y]);
+  const segs = 3 + (Math.random() * 3 | 0);
+  for (let k = 0; k < segs; k++) {
+    a += rand(-0.8, 0.8);
+    const L = rand(1, 2.2);
+    x += Math.cos(a) * L; y += Math.sin(a) * L;
+    pts.push([x, y]);
+  }
+  // a small branch
+  const b = pts[1 + (Math.random() * (pts.length - 2) | 0)];
+  const ba = a + rand(-2, 2);
+  cracks.push({ pts, branch: [[b[0], b[1]], [b[0] + Math.cos(ba) * 1.5, b[1] + Math.sin(ba) * 1.5]] });
+}
+
+function hammerAt(sx, sy) {
+  if (state.time - state.lastHit < C.hitCooldown) return;
+  state.lastHit = state.time;
+  const gx = (sx - ox) / cell, gy = (sy - oy) / cell;
+  const res = strike(gx, gy);
+  hammers.push({ x: sx, y: sy, t: 0 });
+
+  if (res.miss) {
+    sfx.hit(0, false, true);
+    spawnSparks(sx, sy, 5, 0.05);
+    state.shake = Math.min(12, state.shake + 2);
+    flashes.push({ x: sx, y: sy, t: 0, hot: 0 });
+    vibrate(6);
+    return;
+  }
+  state.hits++;
+  const heat = clamp((res.Tavg - 0.2) / 0.8);
+  flashes.push({ x: sx, y: sy, t: 0, hot: heat, T: res.Tavg });
+  if (res.cold) {
+    state.coldHits++;
+    sfx.hit(0, true, false);
+    spawnSparks(sx, sy, 6, 0.1);
+    state.shake = Math.min(12, state.shake + C.shakeStrength * 0.35);
+    vibrate(8);
+    if (res.cracked) {
+      sfx.crack();
+      floaters.push({ text: 'Crack!', x: sx, y: sy - 30, t: 0, col: '#ff8a6a' });
+      state.shake = Math.min(14, state.shake + 4);
+    } else {
+      floaters.push({ text: 'Too cold!', x: sx, y: sy - 30, t: 0, col: '#bcd6ff' });
+    }
+  } else {
+    sfx.hit(res.plast, false, false);
+    spawnSparks(sx, sy, Math.round(C.sparkCount * (0.35 + res.plast)), res.Tavg);
+    spawnScale(sx, sy, Math.round(4 + 6 * res.plast));
+    state.shake = Math.min(14, state.shake + C.shakeStrength * (0.55 + 0.45 * res.plast));
+    vibrate(10 + Math.round(10 * res.plast));
+  }
+}
+function vibrate(ms) { if (C.haptics && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} }
+
+/* ===================== Particles ===================== */
+function spawnSparks(x, y, n, temp) {
+  for (let k = 0; k < n; k++) {
+    const a = rand(0, Math.PI * 2), sp = rand(120, 520) * (0.6 + temp);
+    const hot = temp > 0.25;
+    particles.push({
+      type: 'spark', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - rand(40, 160),
+      life: 0, max: rand(0.18, 0.5) * (hot ? 1 : 0.6),
+      col: hot ? (Math.random() < 0.5 ? [255, 210, 110] : [255, 140, 40]) : [230, 240, 255],
+      w: rand(1.2, 2.4),
+    });
+  }
+}
+function spawnScale(x, y, n) {
+  for (let k = 0; k < n; k++) {
+    const a = rand(0, Math.PI * 2), sp = rand(40, 180);
+    particles.push({ type: 'scale', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: rand(0.4, 0.9), r: rand(1, 2.4), rot: rand(0, 6) });
+  }
+}
+function spawnSteam(x, y, spread, n, strength) {
+  for (let k = 0; k < n; k++) {
+    particles.push({
+      type: 'steam', x: x + rand(-spread, spread), y: y + rand(-4, 4),
+      vx: rand(-25, 25), vy: -rand(40, 120) * strength, life: 0, max: rand(0.9, 2.0),
+      r: rand(6, 14), grow: rand(14, 30),
+    });
+  }
+}
+function spawnSplash(x, y, n) {
+  for (let k = 0; k < n; k++) {
+    const a = rand(-Math.PI * 0.9, -Math.PI * 0.1), sp = rand(80, 260);
+    particles.push({ type: 'drop', x: x + rand(-TR.w * 0.3, TR.w * 0.3), y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: rand(0.4, 0.8), r: rand(1.2, 2.6) });
+  }
+}
+function spawnEmber() {
+  particles.push({ type: 'ember', x: MOUTH.x + rand(0.2, 0.8) * MOUTH.w, y: MOUTH.y + MOUTH.h * 0.3, vx: rand(-12, 12), vy: -rand(30, 70), life: 0, max: rand(1, 2.2), r: rand(0.8, 1.8) });
+}
+
+/* ===================== Simulation ===================== */
+function simulate(dt) {
+  let bx0 = COLS, bx1 = -1, by0 = ROWS, by1 = -1;
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    if (m[y * COLS + x] >= THR) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+  }
+  if (bx1 < 0) return;
+  const inF = bar.loc === 'furnace';
+  const fire = state.fire;
+  let tSum = 0, mSum = 0, maxT = 0;
+  for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++) {
+    const i = y * COLS + x;
+    if (m[i] < THR) continue;
+    let t = T[i];
+    if (inF) {
+      const s = clamp((y - TIP_ROW) / BLADE_LEN);
+      const deep = 1.1 - 0.35 * s;    // the tip sits deeper in the coals
+      const maxTf = Math.min(1, 0.72 + 0.3 * fire);
+      const rate = C.heatRate * (0.35 + 0.65 * fire) * deep;
+      t += (maxTf - t) * Math.min(1, rate * dt);
+    } else if (bar.submerged) {
+      t -= t * Math.min(1, 7 * dt);
+    } else {
+      let e = 0;
+      if (x === 0 || m[i - 1] < THR) e++;
+      if (x === COLS - 1 || m[i + 1] < THR) e++;
+      if (y === 0 || m[i - COLS] < THR) e++;
+      if (y === ROWS - 1 || m[i + COLS] < THR) e++;
+      const thin = 1 - clamp(m[i] / 0.8);
+      t -= C.coolRate * (t + 0.04) * (1 + C.thinCoolBoost * thin + 0.6 * e / 4) * dt;
+    }
+    T[i] = t < 0 ? 0 : t;
+    tSum += T[i] * m[i]; mSum += m[i]; if (T[i] > maxT) maxT = T[i];
+  }
+  bar.lastAvgT = mSum > 0 ? tSum / mSum : 0;
+  bar.maxT = maxT;
+
+  // heat spreading + hot metal settling (pairwise, conservative)
+  const kd = Math.min(0.2, C.heatSpread * dt);
+  for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++) {
+    const i = y * COLS + x;
+    if (m[i] < THR) continue;
+    if (x < COLS - 1) pairFlow(i, i + 1, kd, dt);
+    if (y < ROWS - 1) pairFlow(i, i + COLS, kd, dt);
+  }
+}
+function pairFlow(i, j, kd, dt) {
+  if (m[j] < THR) return;
+  const dT = (T[i] - T[j]) * kd;
+  T[i] -= dT; T[j] += dT;
+  const ta = (T[i] + T[j]) * 0.5;
+  if (ta < C.crackTemp) return;
+  const k = Math.min(0.15, C.settleRate * dt * plasticity(ta));
+  const dm = (m[i] - m[j]) * k;
+  m[i] -= dm; m[j] += dm;
+}
+
+function computeMatch() {
+  let inter = 0, uni = 0, over = 0, metal = 0;
+  for (let i = 0; i < N; i++) {
+    const a = m[i] >= THR, b = target[i] === 1;
+    if (a) metal++;
+    if (a && b) inter++;
+    if (a || b) uni++;
+    if (a && !b) over++;
+  }
+  return { iou: uni ? inter / uni : 0, cover: inter / targetArea, over: metal ? over / metal : 0 };
+}
+
+/* ===================== Bar movement / stations ===================== */
+function currentPose() {
+  if (bar.loc === 'furnace') return poseFurnace();
+  if (bar.loc === 'moving' && bar.move) {
+    const mv = bar.move, t = ease(clamp(mv.t / mv.dur));
+    const p = lerpPose(mv.from, mv.to === 'furnace' ? poseFurnace() : poseAnvil(), t);
+    const lift = Math.sin(Math.PI * t);
+    p.y -= lift * 24; p.s *= 1 + lift * 0.05;
+    return p;
+  }
+  if (bar.loc === 'quench' || bar.loc === 'done') return bar.pose;
+  return poseAnvil();
+}
+function moveBar(to) {
+  bar.move = { from: currentPose(), to, t: 0, dur: 0.32 };
+  bar.loc = 'moving';
+  sfx.clink();
+  if (to === 'furnace') state.heats++;
+}
+
+function pumpBellows() {
+  state.fire = Math.min(1, state.fire + C.bellowsBoost);
+  state.bellowsAnim = 1;
+  sfx.bellows();
+  for (let k = 0; k < 3; k++) spawnEmber();
+}
+
+function startQuench() {
+  state.quenchArm = 0;
+  state.quenchTemp = bar.lastAvgT;
+  bar.qFrom = currentPose();
+  bar.loc = 'quench'; bar.q = 0; bar.steamDone = false;
+  bar.pose = bar.qFrom;
+  sfx.clink();
+}
+
+function updateQuench(dt) {
+  bar.q += dt;
+  const q = bar.q;
+  if (q < 0.4) {
+    bar.pose = lerpPose(bar.qFrom, poseTrough(0), ease(q / 0.4));
+    bar.pose.y -= Math.sin(Math.PI * q / 0.4) * 20;
+  } else if (q < 0.65) {
+    bar.pose = poseTrough(ease((q - 0.4) / 0.25));
+    if (q > 0.5 && !bar.steamDone) {
+      bar.steamDone = true; bar.submerged = true;
+      const s = clamp(state.quenchTemp / 0.8, 0.15, 1.2);
+      const wy = TR.y + TR.h * 0.30;
+      spawnSteam(TR.x + TR.w / 2, wy, TR.w * 0.4, Math.round(60 * s), 1 + s);
+      spawnSplash(TR.x + TR.w / 2, wy, 14);
+      ripples.push({ t: 0 }, { t: -0.15 });
+      sfx.hiss(s);
+      state.shake = Math.min(10, state.shake + 4 * s);
+      vibrate(30);
+    }
+  } else if (q < 1.9) {
+    const p = poseTrough(1);
+    p.y += Math.sin((q - 0.65) * 9) * 1.5;
+    bar.pose = p;
+    if (Math.random() < dt * 30 * clamp(state.quenchTemp * 1.5, 0.2, 1)) {
+      spawnSteam(TR.x + TR.w / 2, TR.y + TR.h * 0.3, TR.w * 0.35, 1, 0.8);
+    }
+  } else if (q < 2.4) {
+    if (bar.submerged) { bar.submerged = false; T.fill(0); state.quenched = true; }
+    bar.pose = lerpPose(poseTrough(1), poseShow(), ease((q - 1.9) / 0.5));
+    bar.pose.y -= Math.sin(Math.PI * (q - 1.9) / 0.5) * 24;
+  } else {
+    bar.loc = 'done';
+    bar.pose = poseShow();
+    showGrade();
+  }
+}
+
+/* ===================== Grading ===================== */
+const TIERS = [
+  [85, 5, 'Masterwork', 'It rings clear when you tap it. This one goes on the wall above the hearth.'],
+  [72, 4, 'Fine Blade', 'True lines and a clean edge. Any traveller would be glad to carry it.'],
+  [58, 3, 'Sturdy', 'A little lopsided, but it will hold an edge for years.'],
+  [42, 2, 'Rough', "It's a blade, mostly. The next one will be better."],
+  [0, 1, 'Scrap', 'Back in the coal bin. Every smith makes a few of these.'],
+];
+function showGrade() {
+  state.phase = 'graded';
+  const mt = computeMatch();
+  const shape = Math.round(mt.iou * 100);
+  const crackPen = Math.min(C.maxCrackPenalty, cracks.length * C.crackPenalty);
+  const hardened = state.quenchTemp >= C.quenchMinTemp;
+  const softPen = hardened ? 0 : C.softQuenchPenalty;
+  const score = Math.max(0, shape - crackPen - softPen);
+  const tier = TIERS.find(t => score >= t[0]);
+  document.getElementById('gStars').innerHTML = [1, 2, 3, 4, 5].map(k => `<span class="${k <= tier[1] ? '' : 'off'}">★</span>`).join('');
+  document.getElementById('gTitle').textContent = tier[2];
+  document.getElementById('gFlavor').textContent = tier[3];
+  document.getElementById('gRows').innerHTML = `
+    <div>Shape match</div><div class="v">${shape}%</div>
+    <div>Cracks</div><div class="v ${cracks.length ? 'bad' : 'good'}">${cracks.length ? cracks.length + ' (−' + crackPen + ')' : 'none'}</div>
+    <div>Outline filled</div><div class="v">${Math.round(mt.cover * 100)}%</div>
+    <div>Quench</div><div class="v ${hardened ? 'good' : 'bad'}">${hardened ? 'hard' : 'soft (−' + softPen + ')'}</div>
+    <div>Spilled over</div><div class="v">${Math.round(mt.over * 100)}%</div>
+    <div>Strikes</div><div class="v">${state.hits} in ${state.heats} heats</div>`;
+  document.getElementById('gScore').textContent = `Score ${score} / 100`;
+  document.getElementById('grade').classList.remove('hidden');
+  sfx.chime(tier[1]);
+}
+
+/* ===================== Input ===================== */
+function inRect(x, y, r, pad = 0) { return x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad; }
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (state.phase !== 'play') return;
+  sfx.unlock();
+  onTap(e.clientX - SX, e.clientY);
+}, { passive: false });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+function onTap(x, y) {
+  const loc = bar.loc;
+  if (loc === 'moving' || loc === 'quench' || loc === 'done') return;
+  if (inRect(x, y, F, 8)) {
+    if (loc === 'anvil') { moveBar('furnace'); pumpBellows(); }
+    else pumpBellows();
+    return;
+  }
+  if (inRect(x, y, { x: TR.x, y: TR.y - 30, w: TR.w, h: TR.h + 30 }, 8)) {
+    if (state.quenchArm > 0) startQuench();
+    else {
+      state.quenchArm = 2.5;
+      floaters.push({ text: 'Tap again to quench', x: TR.x + TR.w / 2, y: TR.y - 8, t: 0, col: '#bfe3ff', small: true });
+      sfx.drip();
+    }
+    return;
+  }
+  if (y > anvilTop - 12) {
+    if (loc === 'furnace') moveBar('anvil');
+    else if (loc === 'anvil') hammerAt(x, y);
+  }
+}
+
+/* ===================== Audio (Web Audio, all generated) ===================== */
+const sfx = (() => {
+  let ac = null, master = null, noise = null, brown = null, fireGain = null, fireFilter = null;
+  function unlock() {
+    if (!ac) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      ac = new AC();
+      const comp = ac.createDynamicsCompressor();
+      comp.threshold.value = -12; comp.ratio.value = 4; comp.attack.value = 0.002; comp.release.value = 0.15;
+      master = ac.createGain(); master.gain.value = C.volume;
+      master.connect(comp); comp.connect(ac.destination);
+      noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      brown = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+      const b = brown.getChannelData(0); let last = 0;
+      for (let i = 0; i < b.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; b[i] = last * 3.5; }
+      const src = ac.createBufferSource(); src.buffer = brown; src.loop = true;
+      fireFilter = ac.createBiquadFilter(); fireFilter.type = 'lowpass'; fireFilter.frequency.value = 500;
+      fireGain = ac.createGain(); fireGain.gain.value = 0;
+      src.connect(fireFilter); fireFilter.connect(fireGain); fireGain.connect(master); src.start();
+    }
+    if (ac.state === 'suspended') ac.resume();
+  }
+  const ok = () => ac && ac.state === 'running';
+  function env(g, t, peak, attack, decay) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+  }
+  function noiseBurst(t, dur, type, freq, q, peak, attack = 0.002) {
+    const s = ac.createBufferSource(); s.buffer = noise;
+    const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; if (q) f.Q.value = q;
+    const g = ac.createGain(); env(g, t, peak, attack, dur);
+    s.connect(f); f.connect(g); g.connect(master);
+    s.start(t, Math.random() * 0.5, dur + attack + 0.05);
+    return f;
+  }
+  function tone(t, freq, peak, decay, type = 'sine', attack = 0.002) {
+    const o = ac.createOscillator(); o.type = type; o.frequency.value = freq;
+    const g = ac.createGain(); env(g, t, peak, attack, decay);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + attack + decay + 0.05);
+    return o;
+  }
+  return {
+    unlock,
+    // plast: 0 = hard/cold ring, 1 = soft/hot thud
+    hit(plast, cold, miss) {
+      if (!ok()) return;
+      const t = ac.currentTime + 0.003, hard = 1 - plast;
+      noiseBurst(t, 0.05 + plast * 0.04, 'lowpass', 1400 + hard * 6500, 0.7, 0.35 + 0.35 * plast);
+      if (!miss) {
+        const o = ac.createOscillator(); o.type = 'sine';
+        o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.13);
+        const g = ac.createGain(); env(g, t, 0.25 + 0.55 * plast, 0.003, 0.17);
+        o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.25);
+      }
+      const base = (miss ? 1180 : cold ? 1350 : 420 + hard * 600) * rand(0.97, 1.03);
+      const ratios = [1, 2.71, 4.53, 6.98], amps = [0.22, 0.12, 0.07, 0.04], decs = [0.6, 0.4, 0.25, 0.15];
+      const ringAmt = miss || cold ? 0.9 : 0.25 + hard * 0.6;
+      const ringLen = miss || cold ? 1.6 : 0.45 + hard * 1.0;
+      for (let k = 0; k < 4; k++) tone(t, base * ratios[k], amps[k] * ringAmt, decs[k] * ringLen);
+    },
+    crack() {
+      if (!ok()) return;
+      const t = ac.currentTime;
+      for (let k = 0; k < 5; k++) noiseBurst(t + k * 0.018 + Math.random() * 0.01, 0.025, 'bandpass', rand(2000, 4200), 3, 0.5);
+      noiseBurst(t, 0.12, 'lowpass', 600, 1, 0.3);
+    },
+    bellows() {
+      if (!ok()) return;
+      const t = ac.currentTime;
+      const f = noiseBurst(t, 0.42, 'bandpass', 350, 1.3, 0.35, 0.08);
+      f.frequency.setValueAtTime(320, t); f.frequency.linearRampToValueAtTime(950, t + 0.18); f.frequency.linearRampToValueAtTime(380, t + 0.5);
+    },
+    hiss(s) {
+      if (!ok()) return;
+      const t = ac.currentTime;
+      const src = ac.createBufferSource(); src.buffer = noise; src.loop = true;
+      const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1500;
+      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.6;
+      bp.frequency.setValueAtTime(6500, t); bp.frequency.exponentialRampToValueAtTime(2200, t + 1.8);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6 * clamp(s, 0.3, 1), t + 0.03);
+      g.gain.setValueAtTime(0.6 * clamp(s, 0.3, 1), t + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.0);
+      src.connect(hp); hp.connect(bp); bp.connect(g); g.connect(master);
+      src.start(t); src.stop(t + 2.1);
+      for (let k = 0; k < 10; k++) {
+        const o = tone(t + 0.1 + Math.random() * 1.3, rand(280, 650), 0.05, 0.06);
+        o.frequency.exponentialRampToValueAtTime(rand(800, 1200), o.context.currentTime + 1.6);
+      }
+    },
+    clink() { if (ok()) { const t = ac.currentTime; tone(t, 1750, 0.05, 0.12); tone(t, 2900, 0.03, 0.08); noiseBurst(t, 0.06, 'highpass', 2500, 0, 0.05); } },
+    drip() { if (ok()) { const t = ac.currentTime; const o = tone(t, 500, 0.12, 0.12); o.frequency.exponentialRampToValueAtTime(1100, t + 0.1); } },
+    crackle(amount) { if (ok()) noiseBurst(ac.currentTime, 0.012, 'highpass', 2200, 0, 0.04 + Math.random() * 0.1 * amount); },
+    chime(stars) {
+      if (!ok()) return;
+      const t = ac.currentTime, notes = [523, 659, 784, 988, 1175];
+      for (let k = 0; k < stars; k++) { tone(t + k * 0.11, notes[k], 0.12, 0.9); tone(t + k * 0.11, notes[k] * 2.01, 0.03, 0.5); }
+    },
+    ambient(fire) {
+      if (!ok()) return;
+      fireGain.gain.setTargetAtTime(0.03 + 0.08 * fire, ac.currentTime, 0.15);
+      fireFilter.frequency.setTargetAtTime(300 + 800 * fire, ac.currentTime, 0.15);
+    },
+  };
+})();
+
+/* ===================== Update ===================== */
+function update(dt) {
+  state.time += dt;
+  if (state.phase === 'start') { state.fire = C.fireBase; return; }
+
+  state.fire = Math.max(C.fireBase, state.fire - C.fireDecay * dt);
+  state.bellowsAnim = Math.max(0, state.bellowsAnim - dt * 3.2);
+  state.quenchArm = Math.max(0, state.quenchArm - dt);
+  state.shake *= Math.exp(-dt * 16);
+  sfx.ambient(state.fire);
+  if (Math.random() < dt * (1.5 + 6 * state.fire)) sfx.crackle(state.fire);
+  if (Math.random() < dt * (1 + 5 * (state.fire - C.fireBase))) spawnEmber();
+
+  if (bar.loc === 'moving') {
+    bar.move.t += dt;
+    if (bar.move.t >= bar.move.dur) { bar.loc = bar.move.to; bar.move = null; }
+  }
+  if (bar.loc === 'quench') updateQuench(dt);
+  if (bar.loc !== 'done') simulate(dt);
+
+  state.matchTimer -= dt;
+  if (state.matchTimer <= 0) { state.match = computeMatch(); state.matchTimer = 0.4; }
+
+  for (const p of particles) {
+    p.life += dt;
+    if (p.type === 'spark') { p.vy += 900 * dt; p.vx *= 1 - 1.5 * dt; }
+    else if (p.type === 'scale') { p.vx *= 1 - 5 * dt; p.vy *= 1 - 5 * dt; p.rot += dt * 6; }
+    else if (p.type === 'steam') { p.vx *= 1 - 0.8 * dt; p.vy *= 1 - 0.6 * dt; p.r += p.grow * dt; }
+    else if (p.type === 'drop') { p.vy += 800 * dt; }
+    else if (p.type === 'ember') { p.vx += rand(-40, 40) * dt; }
+    p.x += p.vx * dt; p.y += p.vy * dt;
+  }
+  particles = particles.filter(p => p.life < p.max);
+  for (const h of hammers) h.t += dt;
+  hammers = hammers.filter(h => h.t < 0.2);
+  for (const f of flashes) f.t += dt;
+  flashes = flashes.filter(f => f.t < 0.25);
+  for (const f of floaters) f.t += dt;
+  floaters = floaters.filter(f => f.t < 1.1);
+  for (const r of ripples) r.t += dt;
+  ripples = ripples.filter(r => r.t < 1.2);
+
+  // contextual hints
+  let hint = '';
+  const avg = bar.lastAvgT;
+  if (bar.loc === 'furnace') {
+    hint = avg > 0.68 ? 'Glowing nicely. Tap the anvil to bring it out.' : 'Tap the furnace to pump the bellows.';
+  } else if (bar.loc === 'anvil') {
+    if (state.hits === 0 && avg < 0.25) hint = 'Tap the furnace to heat the bar.';
+    else if (avg < C.crackTemp + 0.03) hint = 'The glow is fading. Back to the furnace!';
+    else if (state.match.iou > 0.72) hint = 'Looking good. Tap the water twice to quench while it glows.';
+    else hint = 'Tap the metal to hammer. It squeezes out toward the nearest edge.';
+  } else if (bar.loc === 'quench') hint = '';
+  if (hint !== state.hint) { state.hint = hint; state.hintAlpha = 0; }
+  state.hintAlpha = Math.min(1, state.hintAlpha + dt * 4);
+}
+
+/* ===================== Rendering ===================== */
+const barCanvas = document.createElement('canvas');
+barCanvas.width = COLS * U; barCanvas.height = ROWS * U;
+const bctx = barCanvas.getContext('2d');
+const barImg = bctx.createImageData(barCanvas.width, barCanvas.height);
+const px32 = new Uint32Array(barImg.data.buffer);
+const BW = barCanvas.width;
+
+function renderBar() {
+  px32.fill(0);
+  let bx0 = COLS, bx1 = -1, by0 = ROWS, by1 = -1;
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    if (m[y * COLS + x] > 0.03) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+  }
+  if (bx1 < 0) { bctx.putImageData(barImg, 0, 0); return; }
+  bx0 = Math.max(0, bx0 - 1); by0 = Math.max(0, by0 - 1); bx1 = Math.min(COLS - 1, bx1 + 1); by1 = Math.min(ROWS - 1, by1 + 1);
+  const K = 1.4;
+  for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++) {
+    const i = y * COLS + x;
+    const mL = x > 0 ? m[i - 1] : 0, mR = x < COLS - 1 ? m[i + 1] : 0;
+    const mU = y > 0 ? m[i - COLS] : 0, mD = y < ROWS - 1 ? m[i + COLS] : 0;
+    shade[i] = clamp(1 + K * 0.5 * ((mR - mL) + (mD - mU)), 0.45, 1.6);
+  }
+  const quenched = state.quenched;
+  for (let py = by0 * U; py < (by1 + 1) * U; py++) {
+    let gy = (py + 0.5) / U - 0.5;
+    const iy = Math.max(0, Math.min(ROWS - 2, Math.floor(gy))); const fy = clamp(gy - iy);
+    for (let pxl = bx0 * U; pxl < (bx1 + 1) * U; pxl++) {
+      const gx = (pxl + 0.5) / U - 0.5;
+      const ix = Math.max(0, Math.min(COLS - 2, Math.floor(gx))); const fx = clamp(gx - ix);
+      const i00 = iy * COLS + ix, i10 = i00 + 1, i01 = i00 + COLS, i11 = i01 + 1;
+      const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+      const a0 = m[i00] * w00, a1 = m[i10] * w10, a2 = m[i01] * w01, a3 = m[i11] * w11;
+      const mm = a0 + a1 + a2 + a3;
+      if (mm < THR - 0.045) continue;
+      const alpha = smooth(THR - 0.045, THR + 0.03, mm);
+      const tt = (a0 * T[i00] + a1 * T[i10] + a2 * T[i01] + a3 * T[i11]) / mm;
+      const sh0 = shade[i00] * w00 + shade[i10] * w10 + shade[i01] * w01 + shade[i11] * w11;
+      const sh = sh0 * (0.82 + 0.3 * clamp((mm - 0.2) / 0.9));  // thicker metal reads a little brighter
+      let r, g, b;
+      if (quenched) {
+        const blue = clamp((0.42 - mm) * 3.5);
+        r = (92 - 14 * blue) * sh; g = (90 - 2 * blue) * sh; b = (98 + 30 * blue) * sh;
+        // a touch of straw temper colour where it's thicker
+        const straw = clamp((mm - 0.45) * 2.5) * 0.5;
+        r += 30 * straw * sh; g += 18 * straw * sh;
+      } else {
+        r = 80 * sh; g = 80 * sh; b = 88 * sh;
+      }
+      const li = (clamp(tt) * 255) | 0, glow = LUT[li * 4 + 3];
+      if (glow > 0) {
+        const hl = 0.75 + 0.35 * sh, k = 1 - glow * 0.88;
+        r = r * k + LUT[li * 4] * glow * hl;
+        g = g * k + LUT[li * 4 + 1] * glow * hl;
+        b = b * k + LUT[li * 4 + 2] * glow * hl;
+      }
+      r = r > 255 ? 255 : r; g = g > 255 ? 255 : g; b = b > 255 ? 255 : b;
+      px32[py * BW + pxl] = ((alpha * 255) << 24) | (b << 16) | (g << 8) | (r | 0);
+    }
+  }
+  bctx.putImageData(barImg, 0, 0);
+}
+
+function drawBar(pose) {
+  ctx.save();
+  const glowCol = heatRGB(bar.maxT);
+  const g = glowCol[3];
+  if (g > 0.02) {
+    ctx.shadowColor = `rgba(${glowCol[0] | 0},${glowCol[1] | 0},${glowCol[2] | 0},${0.75 * g})`;
+    ctx.shadowBlur = (10 + 22 * g) * dpr; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+  } else {
+    ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 6 * dpr; ctx.shadowOffsetX = 3 * dpr; ctx.shadowOffsetY = 4 * dpr;
+  }
+  applyPose(ctx, pose);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(barCanvas, 0, 0, COLS, ROWS);
+  ctx.shadowColor = 'transparent';
+  // cracks
+  if (cracks.length) {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const cr of cracks) {
+      for (const pass of [0, 1]) {
+        ctx.strokeStyle = pass ? 'rgba(15,6,4,0.95)' : 'rgba(255,255,255,0.18)';
+        ctx.lineWidth = pass ? 0.42 : 0.6;
+        ctx.save(); if (!pass) ctx.translate(0.15, 0.2);
+        ctx.beginPath();
+        cr.pts.forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+        ctx.moveTo(cr.branch[0][0], cr.branch[0][1]); ctx.lineTo(cr.branch[1][0], cr.branch[1][1]);
+        ctx.stroke(); ctx.restore();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+let outlinePath = null;
+function drawOutline(pose) {
+  if (!outlinePath) {
+    outlinePath = new Path2D();
+    const left = [], right = [];
+    for (let y = TIP_ROW; y <= TIP_ROW + BLADE_LEN; y += 0.5) {
+      const hw = Math.max(0, profile((y - TIP_ROW) / BLADE_LEN));
+      left.push([CX - hw, y]); right.push([CX + hw, y]);
+    }
+    left.forEach((p, k) => k ? outlinePath.lineTo(p[0], p[1]) : outlinePath.moveTo(p[0], p[1]));
+    for (let k = right.length - 1; k >= 0; k--) outlinePath.lineTo(right[k][0], right[k][1]);
+    outlinePath.closePath();
+  }
+  ctx.save();
+  applyPose(ctx, pose);
+  ctx.fillStyle = 'rgba(255,220,160,0.045)';
+  ctx.fill(outlinePath);
+  ctx.setLineDash([1.6, 1.2]);
+  ctx.lineWidth = 0.4;
+  ctx.strokeStyle = `rgba(255,222,165,${0.32 + 0.08 * Math.sin(state.time * 2)})`;
+  ctx.stroke(outlinePath);
+  ctx.restore();
+}
+
+function drawFurnaceDynamic(behindBar) {
+  const fire = state.fire, t = state.time;
+  if (behindBar) {
+    ctx.save();
+    mouthPath(ctx); ctx.clip();
+    const cx = MOUTH.x + MOUTH.w / 2, cy = MOUTH.y + MOUTH.h * 0.95;
+    const flick = 0.92 + 0.08 * Math.sin(t * 13) * Math.sin(t * 7.3);
+    const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, MOUTH.w * (0.55 + 0.3 * fire));
+    g.addColorStop(0, `rgba(255,${200 + 50 * fire | 0},${110 + 100 * fire | 0},${flick})`);
+    g.addColorStop(0.35, `rgba(240,${90 + 60 * fire | 0},20,${0.9 * flick})`);
+    g.addColorStop(1, 'rgba(40,8,4,0.9)');
+    ctx.fillStyle = g; ctx.fillRect(MOUTH.x, MOUTH.y, MOUTH.w, MOUTH.h);
+    // coals
+    for (let k = 0; k < 9; k++) {
+      const x = MOUTH.x + MOUTH.w * (0.07 + k * 0.108), y = MOUTH.y + MOUTH.h * 0.92 + (k % 2) * 3;
+      const pulse = 0.6 + 0.4 * Math.sin(t * 3 + k * 1.7);
+      const c = heatRGB(0.55 + 0.35 * fire * pulse);
+      ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+      ctx.beginPath(); ctx.ellipse(x, y, MOUTH.w * 0.065, MOUTH.h * 0.09, k, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  } else {
+    // flame tongues in front of the bar
+    ctx.save();
+    mouthPath(ctx); ctx.clip();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 7; k++) {
+      const bx = MOUTH.x + MOUTH.w * (0.1 + k * 0.13);
+      const by = MOUTH.y + MOUTH.h;
+      const h = MOUTH.h * (0.35 + 0.5 * fire) * (0.7 + 0.3 * Math.sin(t * (5 + k) + k * 2));
+      const w = MOUTH.w * 0.09;
+      const sway = Math.sin(t * 4 + k) * w * 0.6;
+      const g = ctx.createLinearGradient(0, by, 0, by - h);
+      g.addColorStop(0, `rgba(255,170,60,${0.35 + 0.3 * fire})`);
+      g.addColorStop(0.6, `rgba(255,90,20,${0.18 + 0.2 * fire})`);
+      g.addColorStop(1, 'rgba(255,60,10,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(bx - w, by);
+      ctx.quadraticCurveTo(bx - w * 0.8 + sway * 0.5, by - h * 0.5, bx + sway, by - h);
+      ctx.quadraticCurveTo(bx + w * 0.8 + sway * 0.5, by - h * 0.5, bx + w, by);
+      ctx.fill();
+    }
+    ctx.restore();
+    // bellows
+    const bw = F.w * 0.24, bh = F.h * 0.22, bxp = F.x + F.w * 0.02, byp = F.y + F.h * 0.76;
+    const squash = 1 - 0.45 * Math.sin(Math.min(1, state.bellowsAnim) * Math.PI);
+    ctx.save();
+    ctx.translate(bxp, byp + bh / 2);
+    ctx.fillStyle = '#5a3a22';
+    ctx.beginPath();
+    ctx.moveTo(bw, -bh * 0.12); ctx.lineTo(0, -bh / 2 * squash); ctx.lineTo(0, bh / 2 * squash); ctx.lineTo(bw, bh * 0.12); ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1;
+    for (let k = 1; k < 4; k++) { const x = bw * k / 4; const hh = lerp(bh / 2 * squash, bh * 0.12, k / 4); ctx.beginPath(); ctx.moveTo(x, -hh); ctx.lineTo(x, hh); ctx.stroke(); }
+    ctx.fillStyle = '#8b6440';
+    ctx.fillRect(-3, -bh / 2 * squash - 2, bw * 0.75, 3);
+    ctx.fillRect(-3, bh / 2 * squash - 1, bw * 0.75, 3);
+    ctx.fillStyle = '#3a3d44'; ctx.fillRect(bw - 2, -3, F.w * 0.08, 6);
+    ctx.restore();
+  }
+}
+
+function drawTrough(front) {
+  const wy = TR.y + TR.h * 0.30;
+  if (!front) {
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    roundRect(ctx, TR.x + 5, TR.y + 7, TR.w, TR.h, 6); ctx.fill();
+    ctx.fillStyle = '#3d2818';
+    roundRect(ctx, TR.x, TR.y, TR.w, TR.h * 0.45, 6); ctx.fill();
+    ctx.fillStyle = '#2a1b10'; ctx.fillRect(TR.x + 5, TR.y + 4, TR.w - 10, TR.h * 0.3);
+    return;
+  }
+  // water surface
+  const g = ctx.createLinearGradient(0, wy - 4, 0, TR.y + TR.h * 0.5);
+  g.addColorStop(0, 'rgba(120,170,200,0.85)'); g.addColorStop(1, 'rgba(30,60,85,0.9)');
+  ctx.fillStyle = g;
+  ctx.fillRect(TR.x + 5, wy, TR.w - 10, TR.h * 0.22);
+  ctx.strokeStyle = 'rgba(220,240,255,0.35)'; ctx.lineWidth = 1;
+  for (let k = 0; k < 3; k++) {
+    const x = TR.x + TR.w * (0.2 + k * 0.28) + Math.sin(state.time * 1.3 + k) * 6;
+    ctx.beginPath(); ctx.moveTo(x, wy + 3 + k * 2); ctx.lineTo(x + TR.w * 0.12, wy + 3 + k * 2); ctx.stroke();
+  }
+  for (const r of ripples) {
+    if (r.t < 0) continue;
+    ctx.strokeStyle = `rgba(230,245,255,${0.5 * (1 - r.t / 1.2)})`;
+    ctx.beginPath(); ctx.ellipse(TR.x + TR.w / 2, wy + 3, 10 + r.t * TR.w * 0.4, 2 + r.t * 4, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  // front plank
+  const fy = TR.y + TR.h * 0.42;
+  const pg = ctx.createLinearGradient(0, fy, 0, TR.y + TR.h);
+  pg.addColorStop(0, '#6b4628'); pg.addColorStop(1, '#43291a');
+  ctx.fillStyle = pg; roundRect(ctx, TR.x, fy, TR.w, TR.h - (fy - TR.y), 5); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+  for (let k = 1; k < 3; k++) { const y = fy + (TR.y + TR.h - fy) * k / 3; ctx.beginPath(); ctx.moveTo(TR.x + 3, y); ctx.lineTo(TR.x + TR.w - 3, y); ctx.stroke(); }
+  ctx.fillStyle = '#2b2d33';
+  ctx.fillRect(TR.x + TR.w * 0.12, fy, 4, TR.y + TR.h - fy); ctx.fillRect(TR.x + TR.w * 0.88 - 4, fy, 4, TR.y + TR.h - fy);
+  if (state.quenchArm > 0) {
+    ctx.strokeStyle = `rgba(190,230,255,${0.4 + 0.3 * Math.sin(state.time * 10)})`; ctx.lineWidth = 2;
+    roundRect(ctx, TR.x - 3, TR.y - 3, TR.w + 6, TR.h + 6, 8); ctx.stroke();
+  }
+}
+
+function drawParticles() {
+  ctx.save();
+  for (const p of particles) {
+    const k = 1 - p.life / p.max;
+    if (p.type === 'steam') {
+      ctx.fillStyle = `rgba(235,235,240,${0.22 * k * Math.min(1, p.life * 6)})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    } else if (p.type === 'scale') {
+      ctx.fillStyle = `rgba(30,22,18,${k})`;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillRect(-p.r, -p.r * 0.6, p.r * 2, p.r * 1.2); ctx.restore();
+    } else if (p.type === 'drop') {
+      ctx.fillStyle = `rgba(190,225,255,${k})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  for (const p of particles) {
+    const k = 1 - p.life / p.max;
+    if (p.type === 'spark') {
+      ctx.strokeStyle = `rgba(${p.col[0]},${p.col[1]},${p.col[2]},${k})`;
+      ctx.lineWidth = p.w * (0.5 + k * 0.5);
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.025, p.y - p.vy * 0.025); ctx.stroke();
+    } else if (p.type === 'ember') {
+      ctx.fillStyle = `rgba(255,${140 + 80 * k | 0},50,${k})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawHammers() {
+  const R = C.hammerRadius * cell;
+  for (const f of flashes) {
+    const k = f.t / 0.25;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const c = f.hot > 0 ? heatRGB(Math.min(1, (f.T || 0.5) + 0.15)) : [200, 220, 255];
+    const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, R * (1.2 + k));
+    g.addColorStop(0, `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${0.55 * (1 - k)})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, f.y, R * (1.2 + k), 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = `rgba(255,240,210,${0.5 * (1 - k)})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(f.x, f.y, R * (0.8 + k * 1.2), 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  for (const h of hammers) {
+    const k = h.t / 0.2, lift = ease(k);
+    const s = 1 + lift * 0.35, a = 1 - k;
+    const x = h.x + lift * 10, y = h.y - lift * 26;
+    ctx.save();
+    ctx.globalAlpha = a * 0.35;
+    ctx.fillStyle = '#000';
+    ctx.beginPath(); ctx.arc(h.x + 4, h.y + 5, R * 0.95, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = a;
+    // handle
+    ctx.strokeStyle = '#6b4a2e'; ctx.lineWidth = R * 0.45 * s; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + R * 2.4 * s, y + R * 2.6 * s); ctx.stroke();
+    // head
+    const g = ctx.createRadialGradient(x - R * 0.3, y - R * 0.3, 1, x, y, R * s);
+    g.addColorStop(0, '#9aa0aa'); g.addColorStop(0.6, '#4e535c'); g.addColorStop(1, '#25282d');
+    ctx.fillStyle = g;
+    roundRect(ctx, x - R * 1.05 * s, y - R * 1.05 * s, R * 2.1 * s, R * 2.1 * s, R * 0.45 * s); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(x, y, R * 0.8 * s, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawText() {
+  for (const f of floaters) {
+    const k = f.t / 1.1;
+    ctx.save();
+    ctx.globalAlpha = 1 - k * k;
+    ctx.font = `${f.small ? 15 : 20}px Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(f.text, f.x + 1, f.y - k * 30 + 2);
+    ctx.fillStyle = f.col; ctx.fillText(f.text, f.x, f.y - k * 30);
+    ctx.restore();
+  }
+  if (state.hint && state.phase === 'play') {
+    ctx.save();
+    ctx.globalAlpha = state.hintAlpha;
+    ctx.font = '15px Georgia, serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = Math.min(SW - 24, ctx.measureText(state.hint).width + 28);
+    const y = H * 0.952;
+    ctx.fillStyle = 'rgba(20,12,8,0.75)';
+    roundRect(ctx, SW / 2 - tw / 2, y - 16, tw, 32, 16); ctx.fill();
+    ctx.fillStyle = '#f0dcc0';
+    ctx.fillText(state.hint, SW / 2, y, SW - 40);
+    ctx.restore();
+  }
+}
+
+function draw() {
+  const sx = (Math.random() * 2 - 1) * state.shake, sy = (Math.random() * 2 - 1) * state.shake;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (Math.abs(sx) + Math.abs(sy) > 0.3) { ctx.fillStyle = '#140d09'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+  ctx.drawImage(statCanvas, sx * dpr, sy * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, (SX + sx) * dpr, sy * dpr);
+
+  // warm furnace light on the room
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const lg = ctx.createRadialGradient(MOUTH.x + MOUTH.w / 2, MOUTH.y + MOUTH.h, 10, MOUTH.x + MOUTH.w / 2, MOUTH.y + MOUTH.h, SW * 0.9);
+  const fl = state.fire * (0.9 + 0.1 * Math.sin(state.time * 11));
+  lg.addColorStop(0, `rgba(255,120,40,${0.12 + 0.12 * fl})`);
+  lg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = lg; ctx.fillRect(-SX, 0, W, H);
+  ctx.restore();
+
+  drawFurnaceDynamic(true);
+  drawTrough(false);
+  // after quenching, the blade is lifted into a showcase spot above the grade card
+  const showK = bar.loc === 'done' ? 1 : bar.loc === 'quench' ? clamp((bar.q - 1.9) / 0.5) : 0;
+  if (showK === 0) drawOutline(poseAnvil());
+
+  renderBar();
+  const pose = currentPose();
+  if (bar.loc === 'furnace') { drawBar(pose); drawFurnaceDynamic(false); drawTrough(true); }
+  else if (showK > 0) {
+    drawFurnaceDynamic(false); drawTrough(true);
+    ctx.fillStyle = `rgba(12,7,5,${0.72 * showK})`; ctx.fillRect(-SX - 20, -20, W + 40, H + 40);
+    drawOutline(lerpPose(poseAnvil(), poseShow(), ease(showK)));
+    drawBar(pose);
+  }
+  else if (bar.loc === 'quench') { drawFurnaceDynamic(false); drawBar(pose); drawTrough(true); }
+  else { drawFurnaceDynamic(false); drawTrough(true); drawBar(pose); }
+
+  drawParticles();
+  drawHammers();
+  drawText();
+}
+
+/* ===================== Main loop ===================== */
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+window.addEventListener('resize', layout);
+document.getElementById('startBtn').addEventListener('click', () => {
+  sfx.unlock();
+  document.getElementById('start').classList.add('hidden');
+  state.phase = 'play';
+});
+document.getElementById('againBtn').addEventListener('click', () => {
+  sfx.unlock();
+  document.getElementById('grade').classList.add('hidden');
+  newGame();
+  state.phase = 'play';
+});
+
+layout();
+newGame();
+requestAnimationFrame(frame);
+
+// small hook for automated testing in the browser console
+window.__forge = { CONFIG, state, bar, strike, computeMatch, m, T, target, onTap, cracks: () => cracks, geo: () => ({ ox, oy, cell, SX, F, TR, COLS, ROWS, THR }) };
+</script>
+</body>
+</html>
