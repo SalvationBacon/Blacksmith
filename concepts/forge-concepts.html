@@ -1,0 +1,813 @@
+<title>Ember &amp; Anvil Concepts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: one long workbench. Each idea gets a drawing and a short note, like pages in a smith's sketchbook pinned above the forge. */
+  :root {
+    color-scheme: dark;
+    --soot: #16110e;
+    --iron: #241e1a;
+    --iron-2: #2f2722;
+    --ash: #ebe2d5;
+    --ash-dim: #b9ab98;
+    --ember: #ff8a3d;
+    --brass: #d1ad62;
+    --quench: #86b8cc;
+    --line: rgba(235, 226, 213, 0.14);
+    --display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+    --body: "Source Serif 4", Georgia, "Times New Roman", serif;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--soot); color: var(--ash);
+    font-family: var(--body); font-size: 17px; line-height: 1.55;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 28px 64px;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; display: grid; gap: 56px; }
+  header { display: grid; gap: 10px; }
+  .mark { font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--brass); }
+  h1, h2, h3 { font-family: var(--display); font-weight: 600; letter-spacing: 0.02em; text-wrap: balance; margin: 0; line-height: 1.05; }
+  h1 { font-size: clamp(42px, 8vw, 76px); text-transform: uppercase; }
+  h1 span { color: var(--ember); }
+  h2 { font-size: clamp(30px, 5vw, 42px); text-transform: uppercase; }
+  h3 { font-size: 22px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--brass); }
+  p { margin: 0; max-width: 65ch; }
+  .lede { font-size: 19px; color: var(--ash-dim); }
+  section { display: grid; gap: 18px; }
+  .note { color: var(--ash-dim); font-size: 15px; }
+  em { color: var(--ash); }
+  canvas { display: block; width: 100%; max-width: 100%; border-radius: 6px; background: var(--iron); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .four { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .two > *, .three > *, .four > * { min-width: 0; }
+  @media (max-width: 760px) { .two, .three { grid-template-columns: 1fr; } .four { grid-template-columns: 1fr 1fr; } }
+  figure { margin: 0; display: grid; gap: 8px; }
+  figcaption { font-size: 14px; color: var(--ash-dim); line-height: 1.4; }
+  figcaption b { display: block; font-family: var(--display); font-size: 18px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ash); font-weight: 600; margin-bottom: 2px; }
+  .lab { background: var(--iron); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 12px; }
+  .lab canvas { max-width: 760px; margin-inline: auto; touch-action: none; background: #1d1714; cursor: crosshair; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button {
+    font-family: var(--display); font-size: 17px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600;
+    color: var(--soot); background: var(--ember); border: 0; border-radius: 4px; padding: 9px 16px; cursor: pointer;
+    box-shadow: 0 3px 0 #9b4a16;
+  }
+  button.alt { background: transparent; color: var(--ash); box-shadow: inset 0 0 0 1px var(--line); }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 #9b4a16; }
+  button:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
+  .readout { font-family: var(--mono); font-size: 12px; color: var(--ash-dim); margin-left: auto; font-variant-numeric: tabular-nums; }
+  ol.flow { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; counter-reset: step; }
+  ol.flow li {
+    counter-increment: step; font-family: var(--display); font-size: 17px; letter-spacing: 0.04em; text-transform: uppercase;
+    padding: 6px 12px 6px 8px; border-radius: 4px; background: var(--iron-2); display: flex; gap: 8px; align-items: baseline;
+  }
+  ol.flow li::before { content: counter(step, decimal-leading-zero); font-family: var(--mono); font-size: 11px; color: var(--brass); }
+  ol.flow li.new { box-shadow: inset 0 0 0 1px var(--ember); }
+  ol.flow li.new::after { content: "new"; font-family: var(--mono); font-size: 10px; color: var(--ember); text-transform: lowercase; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  .tablewrap { overflow-x: auto; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--brass); font-weight: 500; }
+  td:first-child { font-family: var(--display); font-size: 17px; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
+  .num { font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .qs { display: grid; gap: 10px; padding-left: 0; list-style: none; margin: 0; }
+  .qs li { padding: 12px 14px; background: var(--iron); border-left: 3px solid var(--brass); border-radius: 2px; max-width: 70ch; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="mark">Ember &amp; Anvil · concept pass 2</div>
+    <h1>Side-on, <span>hot</span>, and by hand</h1>
+    <p class="lede">The first prototype got the loop working. It didn't feel like forging: you looked down at a blob and smudged it. These are proposals for the rebuild: a side-on camera, a bar that bends, a strike you put your weight behind, and a handle you shape yourself. Nothing here is final. Pick what you like and I'll build the next demo from it.</p>
+  </header>
+
+  <section aria-labelledby="lab-h">
+    <h2 id="lab-h">Try the strike</h2>
+    <p>This is a rough playable sketch of the new feel, not the game. The bar is seen side-on, resting on the anvil. <em>Press and hold on the bar</em> to lift the hammer, then let go to strike. Letting go while the ring glows gives a clean, heavier blow. Strike over the anvil face to flatten and lengthen it. Strike over the horn, or past the edge, to bend it. Turn the bar a quarter to work the other face.</p>
+    <div class="lab">
+      <canvas id="lab" aria-label="Side view of a glowing bar on an anvil. Press and hold to raise the hammer, release to strike."></canvas>
+      <div class="controls">
+        <button id="turn">Turn bar ¼</button>
+        <button id="heat" class="alt">Back in the fire</button>
+        <button id="reset" class="alt">New bar</button>
+        <span class="readout" id="readout"></span>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="view-h">
+    <h2 id="view-h">Two angles on one bar</h2>
+    <p>The camera sits at anvil height. You see the bar from the side, and a quarter-turn with the tongs shows the other face. Each view controls something different, and the ghost of the target sits behind the bar in both.</p>
+    <div class="two">
+      <figure><canvas id="viewSide"></canvas><figcaption><b>Side view: thickness</b>Thin the bar, taper it to a point, and set the bevel that becomes the edge. Strikes here make it thinner and longer.</figcaption></figure>
+      <figure><canvas id="viewFace"></canvas><figcaption><b>Turned view: width</b>The blade's outline. Strikes on the edge narrow it and pack metal back in, which is how you fix a spread that went too wide or curve a blade.</figcaption></figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="model-h">
+    <h2 id="model-h">A bar made of slices</h2>
+    <p>Instead of a grid of pixels, the bar becomes a chain of about 60 thin slices along a spine. Each slice has its own width, thickness, bend and temperature, and keeps its volume when you squash it. That gives crisp silhouettes from any angle, real bending, and a bevel you can measure, which the smudge model couldn't do.</p>
+    <canvas id="slices"></canvas>
+    <div class="three">
+      <figure><canvas id="fxFlat"></canvas><figcaption><b>On the face</b>The slices under the hammer get thinner. Their volume goes into length, plus a little width.</figcaption></figure>
+      <figure><canvas id="fxEdge"></canvas><figcaption><b>On the edge</b>Turned a quarter, the same blow narrows the bar and thickens it slightly.</figcaption></figure>
+      <figure><canvas id="fxHorn"></canvas><figcaption><b>Over the horn</b>With nothing underneath, the slice rotates and everything past it bends. Strike it flat on the face again to straighten.</figcaption></figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="strike-h">
+    <h2 id="strike-h">What makes a blow feel heavy</h2>
+    <p>A tap that changes numbers feels like nothing. The new strike has a wind-up, a moment of contact, and an aftermath, and every blow shows its result straight away.</p>
+    <div class="three">
+      <figure><canvas id="st1"></canvas><figcaption><b>Wind up</b>Hold to lift the hammer. A ring fills around the strike point. The longer you hold, the harder the blow, up to a point.</figcaption></figure>
+      <figure><canvas id="st2"></canvas><figcaption><b>Sweet spot</b>For a short moment the ring glows. Let go then for a clean blow. Hold too long and your arm tires and the blow goes soft.</figcaption></figure>
+      <figure><canvas id="st3"></canvas><figcaption><b>Contact</b>The game freezes for a split second, the metal squashes, sparks and scale fly away from the hammer, and the anvil rings.</figcaption></figure>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Ingredient</th><th>What happens</th><th>Starting value</th></tr></thead>
+        <tbody>
+          <tr><td>Hit-stop</td><td>Everything freezes on contact so the blow registers</td><td class="num">45 ms</td></tr>
+          <tr><td>Squash</td><td>The struck slices flatten past their new shape, then spring back</td><td class="num">3 frames</td></tr>
+          <tr><td>Bounce</td><td>The hammer rebounds off the anvil. Striking again on the bounce costs less effort</td><td class="num">~0.35 s rhythm</td></tr>
+          <tr><td>Sound</td><td>Hot metal thuds and cold metal rings. The anvil hums under both</td><td class="num">3 layers</td></tr>
+          <tr><td>Sparks</td><td>A fan of sparks thrown away from the hammer face, brighter the hotter the bar</td><td class="num">10–40</td></tr>
+          <tr><td>Haptics</td><td>A short buzz on Android, longer for a clean blow</td><td class="num">12–25 ms</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="handle-h">
+    <h2 id="handle-h">The handle is its own craft</h2>
+    <p>Woodwork gets the same hands-on treatment as the metal. You pick a blank, carve it to a profile, sand it smooth through the grits, then oil it and fit it. A quiet stretch after the noise of the anvil.</p>
+    <div class="four">
+      <figure><canvas id="h1"></canvas><figcaption><b>Choose a blank</b>Ash, walnut, oak or birch. Harder woods carve slower but score higher.</figcaption></figure>
+      <figure><canvas id="h2"></canvas><figcaption><b>Carve</b>Drag the drawknife along the blank. Shavings curl off and the outline follows your strokes.</figcaption></figure>
+      <figure><canvas id="h3"></canvas><figcaption><b>Sand</b>Scrub with the grain through 80, 180 and 320 grit. The surface goes from fuzzy to smooth.</figcaption></figure>
+      <figure><canvas id="h4"></canvas><figcaption><b>Oil and wrap</b>Wipe on oil and the grain darkens. Then wind leather and peen the rivets.</figcaption></figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="flow-h">
+    <h2 id="flow-h">The whole job</h2>
+    <p>Steps marked new are additions to the current prototype. Each one is short, so a full weapon still takes about five minutes.</p>
+    <ol class="flow">
+      <li>Take an order</li>
+      <li>Heat</li>
+      <li class="new">Draw out</li>
+      <li class="new">Bevel</li>
+      <li class="new">Straighten</li>
+      <li>Quench</li>
+      <li>Temper</li>
+      <li>Grind</li>
+      <li class="new">Carve handle</li>
+      <li class="new">Sand</li>
+      <li class="new">Oil</li>
+      <li>Assemble</li>
+      <li>Grade</li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="look-h">
+    <h2 id="look-h">Pick a look</h2>
+    <p>Three directions for the art. All of them can be drawn in code without image files. Each changes the whole mood, so this is the decision I most need from you.</p>
+    <div class="three">
+      <figure><canvas id="lookA"></canvas><figcaption><b>A · Lamplight</b>Soft painterly gradients, warm haze and deep shadow. Cosy and moody.</figcaption></figure>
+      <figure><canvas id="lookB"></canvas><figcaption><b>B · Woodcut</b>Bold ink outlines, three flat colours and hatched shading. Like an old trade print.</figcaption></figure>
+      <figure><canvas id="lookC"></canvas><figcaption><b>C · Soft clay</b>Rounded, chunky shapes and gentle colours. Toy-like and friendly.</figcaption></figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="next-h">
+    <h2 id="next-h">What I'd build next, and what I need from you</h2>
+    <p>Next would be a focused demo of one weapon, the dagger, with the side-on camera, the sliced bar and the new strike from heat through quench, plus the full handle craft. Grinding, tempering and the other weapons come back once the core feel is right.</p>
+    <ul class="qs">
+      <li><b>Look:</b> which direction, A, B or C? Or a mix?</li>
+      <li><b>Strike:</b> after trying it above, do you prefer hold-and-release, or a quicker tap where power comes from your rhythm?</li>
+      <li><b>Handle:</b> I read your note as "sanding and carving". Is that right? Is there anything else you want to do by hand, like wrapping, gluing or engraving?</li>
+      <li><b>Turning the bar:</b> a button, a swipe, or two fingers twisting like tongs?</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+'use strict';
+const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const rand = (a, b) => a + Math.random() * (b - a);
+
+/* Set up a canvas with a fixed logical size that scales to its CSS width */
+function fit(cv, LW, LH) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = cv.clientWidth || 300;
+  cv.style.aspectRatio = LW + ' / ' + LH;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(w * LH / LW * dpr);
+  const c = cv.getContext('2d');
+  c.setTransform(cv.width / LW, 0, 0, cv.width / LW, 0, 0);
+  return c;
+}
+
+/* Heat colour: 0 cold iron .. 1 white hot */
+function heat(t, a = 1) {
+  const stops = [[0, 74, 72, 76], [0.25, 74, 70, 72], [0.35, 140, 26, 12], [0.5, 214, 62, 16], [0.65, 250, 130, 32], [0.8, 255, 205, 90], [1, 255, 250, 220]];
+  let k = 0; while (k < stops.length - 2 && t > stops[k + 1][0]) k++;
+  const s0 = stops[k], s1 = stops[k + 1], f = clamp((t - s0[0]) / (s1[0] - s0[0]));
+  return `rgba(${lerp(s0[1], s1[1], f) | 0},${lerp(s0[2], s1[2], f) | 0},${lerp(s0[3], s1[3], f) | 0},${a})`;
+}
+
+/* Side view anvil. (x, y) is the left end of the face; s scales it. */
+function anvilPath(c, x, y, s) {
+  c.beginPath();
+  c.moveTo(x, y);
+  c.lineTo(x + 150 * s, y);
+  c.lineTo(x + 150 * s, y + 20 * s);
+  c.quadraticCurveTo(x + 120 * s, y + 24 * s, x + 112 * s, y + 46 * s);
+  c.lineTo(x + 128 * s, y + 70 * s); c.lineTo(x + 132 * s, y + 82 * s);
+  c.lineTo(x + 8 * s, y + 82 * s); c.lineTo(x + 12 * s, y + 70 * s);
+  c.lineTo(x + 30 * s, y + 46 * s);
+  c.quadraticCurveTo(x + 18 * s, y + 24 * s, x - 10 * s, y + 20 * s);
+  c.quadraticCurveTo(x - 50 * s, y + 16 * s, x - 74 * s, y + 6 * s);
+  c.quadraticCurveTo(x - 40 * s, y - 2 * s, x, y);
+  c.closePath();
+}
+function drawAnvil(c, x, y, s, style = 'lamp') {
+  // stump
+  c.fillStyle = style === 'clay' ? '#b98a64' : '#4a2f1c';
+  c.fillRect(x + 4 * s, y + 82 * s, 132 * s, 60 * s);
+  if (style !== 'clay') {
+    c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 1;
+    for (let k = 1; k < 5; k++) { c.beginPath(); c.moveTo(x + 4 * s + k * 26 * s, y + 82 * s); c.lineTo(x + 4 * s + k * 26 * s + rand(-3, 3), y + 142 * s); c.stroke(); }
+  }
+  anvilPath(c, x, y, s);
+  if (style === 'lamp') {
+    const g = c.createLinearGradient(0, y, 0, y + 82 * s);
+    g.addColorStop(0, '#5b5e66'); g.addColorStop(0.15, '#3a3c42'); g.addColorStop(1, '#1f2024');
+    c.fillStyle = g; c.fill();
+    c.strokeStyle = 'rgba(255,240,220,0.35)'; c.lineWidth = 1.2;
+    c.beginPath(); c.moveTo(x - 60 * s, y + 4 * s); c.quadraticCurveTo(x - 30 * s, y, x, y); c.lineTo(x + 150 * s, y); c.stroke();
+  } else if (style === 'wood') {
+    c.fillStyle = '#2b2622'; c.fill();
+    c.strokeStyle = '#0c0a09'; c.lineWidth = 3; c.stroke();
+    c.save(); anvilPath(c, x, y, s); c.clip();
+    c.strokeStyle = 'rgba(240,226,200,0.25)'; c.lineWidth = 1;
+    for (let k = -100; k < 200; k += 6) { c.beginPath(); c.moveTo(x + k * s, y + 30 * s); c.lineTo(x + (k + 30) * s, y + 82 * s); c.stroke(); }
+    c.restore();
+  } else {
+    c.fillStyle = '#7b8494'; c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.25)';
+    c.beginPath(); c.ellipse(x + 60 * s, y + 6 * s, 70 * s, 4 * s, 0, 0, Math.PI * 2); c.fill();
+  }
+  // hardy hole
+  c.fillStyle = '#0d0d0f'; c.fillRect(x + 128 * s, y - 0.5, 8 * s, 3 * s);
+}
+
+/* Bar drawn from a spine (array of points along its bottom edge) and heights */
+function barPolygon(pts, hs) {
+  const top = [];
+  for (let k = 0; k < pts.length; k++) {
+    const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)];
+    let dx = b[0] - a[0], dy = b[1] - a[1]; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+    // of the two normals, take the one that points up the screen
+    let nx = dy, ny = -dx;
+    if (ny > 0) { nx = -nx; ny = -ny; }
+    top.push([pts[k][0] + nx * hs[k], pts[k][1] + ny * hs[k]]);
+  }
+  return top;
+}
+function drawBarShape(c, pts, hs, temp, opts = {}) {
+  const top = barPolygon(pts, hs);
+  c.beginPath();
+  pts.forEach((p, k) => k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]));
+  for (let k = top.length - 1; k >= 0; k--) c.lineTo(top[k][0], top[k][1]);
+  c.closePath();
+  if (opts.style === 'wood') {
+    c.fillStyle = temp > 0.3 ? '#e2631e' : '#6b6560'; c.fill();
+    c.strokeStyle = '#0c0a09'; c.lineWidth = 2.5; c.stroke();
+    return;
+  }
+  if (opts.style === 'clay') {
+    c.fillStyle = temp > 0.3 ? '#ff9a5a' : '#9aa0aa'; c.fill();
+    return;
+  }
+  c.save();
+  if (temp > 0.3) { c.shadowColor = heat(temp, 0.8); c.shadowBlur = 18 * (opts.glow ?? 1); }
+  const g = c.createLinearGradient(0, Math.min(...top.map(p => p[1])), 0, Math.max(...pts.map(p => p[1])));
+  g.addColorStop(0, heat(Math.min(1, temp + 0.12)));
+  g.addColorStop(1, heat(Math.max(0, temp - 0.12)));
+  c.fillStyle = g; c.fill();
+  c.restore();
+  // top highlight
+  c.strokeStyle = temp > 0.3 ? 'rgba(255,250,230,0.45)' : 'rgba(255,255,255,0.25)'; c.lineWidth = 1;
+  c.beginPath(); top.forEach((p, k) => k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke();
+}
+function straightSpine(x0, x1, y, n) { const pts = []; for (let k = 0; k <= n; k++) pts.push([lerp(x0, x1, k / n), y]); return pts; }
+
+function drawHammerSide(c, x, y, angle = -0.35, s = 1, style = 'lamp') {
+  c.save(); c.translate(x, y); c.rotate(angle); c.scale(s, s);
+  // handle
+  c.fillStyle = style === 'wood' ? '#c9a06a' : style === 'clay' ? '#d9a56f' : '#7a5232';
+  c.fillRect(8, -5, 92, 9);
+  if (style === 'wood') { c.strokeStyle = '#0c0a09'; c.lineWidth = 2; c.strokeRect(8, -5, 92, 9); }
+  // head (face down)
+  if (style === 'clay') { c.fillStyle = '#6f7787'; c.beginPath(); c.roundRect ? c.roundRect(-14, -16, 28, 34, 9) : c.rect(-14, -16, 28, 34); c.fill(); }
+  else {
+    const g = c.createLinearGradient(-14, 0, 14, 0);
+    g.addColorStop(0, '#2c2e33'); g.addColorStop(0.4, '#6d717a'); g.addColorStop(1, '#2a2c30');
+    c.fillStyle = style === 'wood' ? '#2b2622' : g;
+    c.beginPath(); c.moveTo(-13, -18); c.lineTo(13, -18); c.lineTo(12, 14); c.lineTo(14, 18); c.lineTo(-14, 18); c.lineTo(-12, 14); c.closePath(); c.fill();
+    if (style === 'wood') { c.strokeStyle = '#0c0a09'; c.lineWidth = 2.5; c.stroke(); }
+  }
+  c.restore();
+}
+
+function sparks(c, x, y, n, spread = Math.PI, dir = -Math.PI / 2, seed = 1) {
+  let sd = seed;
+  const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+  for (let k = 0; k < n; k++) {
+    const a = dir + (r() - 0.5) * spread, L = 10 + r() * 40, d = 6 + r() * 30;
+    c.strokeStyle = r() < 0.5 ? 'rgba(255,210,120,0.9)' : 'rgba(255,140,50,0.85)'; c.lineWidth = 1 + r() * 1.2;
+    c.beginPath(); c.moveTo(x + Math.cos(a) * d, y + Math.sin(a) * d); c.lineTo(x + Math.cos(a) * (d + L), y + Math.sin(a) * (d + L)); c.stroke();
+  }
+  c.restore();
+}
+function bg(c, W, H, warm = 0.18) {
+  c.fillStyle = '#1d1714'; c.fillRect(0, 0, W, H);
+  const g = c.createRadialGradient(W * 0.15, H * 0.2, 10, W * 0.15, H * 0.2, W * 0.9);
+  g.addColorStop(0, `rgba(255,120,40,${warm})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+}
+function label(c, text, x, y, align = 'left', col = '#b9ab98', size = 11) {
+  c.font = `${size}px "JetBrains Mono", ui-monospace, monospace`; c.fillStyle = col; c.textAlign = align; c.textBaseline = 'middle';
+  c.fillText(text, x, y);
+}
+
+/* ======================= Strike lab (interactive) ======================= */
+const lab = (() => {
+  const cv = document.getElementById('lab');
+  const LW = 360, LH = 230;
+  let c;
+  const FACE_Y = 140, FACE_L = 120, FACE_R = 255, HORN_TIP = 55;
+  const NS = 40;
+  let th, wd, dl, bendS, bendE, temp, view, power, holding, holdT, strikeX, anim, shake, hitStop, parts, squash, msg, msgT, strikes;
+  let actx = null, noiseBuf = null;
+
+  function reset() {
+    th = new Array(NS).fill(11); wd = new Array(NS).fill(16); dl = new Array(NS).fill(5.3);
+    bendS = new Array(NS).fill(0); bendE = new Array(NS).fill(0);
+    temp = 0.92; view = 'side'; power = 0; holding = false; holdT = 0; anim = null; shake = 0; hitStop = 0;
+    parts = []; squash = new Array(NS).fill(0); msg = 'Press and hold on the bar'; msgT = 3; strikes = 0;
+  }
+  function spine() {
+    const bend = view === 'side' ? bendS : bendE;
+    const pts = [[332, FACE_Y]]; let ang = Math.PI;
+    for (let k = 0; k < NS; k++) {
+      ang -= bend[k];
+      const p = pts[k];
+      pts.push([p[0] + Math.cos(ang) * dl[k], p[1] + Math.sin(ang) * dl[k]]);
+    }
+    return pts;
+  }
+  function heights() {
+    const h = view === 'side' ? th : wd;
+    const out = [];
+    for (let k = 0; k <= NS; k++) { const i = Math.min(NS - 1, k); out.push(h[i] * (1 - 0.25 * squash[i])); }
+    return out;
+  }
+  function plast() { return temp < 0.3 ? 0 : clamp((temp - 0.3) / 0.5); }
+
+  function audio() {
+    if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    actx = new AC();
+    noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.5, actx.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  function clang(soft, big) {
+    if (!actx || actx.state !== 'running') return;
+    const t = actx.currentTime, out = actx.createGain(); out.gain.value = 0.7; out.connect(actx.destination);
+    const env = (g, pk, dec) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(pk, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + dec); };
+    const n = actx.createBufferSource(); n.buffer = noiseBuf; const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1500 + (1 - soft) * 6000;
+    const ng = actx.createGain(); env(ng, 0.5, 0.08); n.connect(f); f.connect(ng); ng.connect(out); n.start(t);
+    const o = actx.createOscillator(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.15);
+    const og = actx.createGain(); env(og, 0.3 + 0.5 * soft * (big ? 1.2 : 1), 0.2); o.connect(og); og.connect(out); o.start(t); o.stop(t + 0.25);
+    const base = 430 + (1 - soft) * 650;
+    [1, 2.71, 4.53].forEach((r, k) => {
+      const p = actx.createOscillator(); p.frequency.value = base * r; const pg = actx.createGain();
+      env(pg, [0.16, 0.08, 0.05][k] * (0.3 + (1 - soft) * 0.7), (0.5 + (1 - soft)) * [1, 0.6, 0.35][k]);
+      p.connect(pg); pg.connect(out); p.start(t); p.stop(t + 2);
+    });
+  }
+
+  function nearestSeg(x, y) {
+    const pts = spine(); let best = 0, bd = 1e9;
+    for (let k = 0; k < NS; k++) { const mx = (pts[k][0] + pts[k + 1][0]) / 2, my = (pts[k][1] + pts[k + 1][1]) / 2; const d = Math.hypot(mx - x, (my - y) * 0.5); if (d < bd) { bd = d; best = k; } }
+    return { k: best, x: (pts[best][0] + pts[best + 1][0]) / 2, y: (pts[best][1] + pts[best + 1][1]) / 2, d: bd };
+  }
+  function strikePowerNow() {
+    // rises over 0.55 s, glows (sweet) for 0.25 s, then the arm tires
+    if (holdT < 0.55) return { p: holdT / 0.55, sweet: false };
+    if (holdT < 0.8) return { p: 1, sweet: true };
+    return { p: Math.max(0.55, 1 - (holdT - 0.8) * 0.8), sweet: false };
+  }
+  function doStrike(seg, pw) {
+    const pl = plast();
+    const hitPts = spine();
+    const sx = seg.x, sy = seg.y - (view === 'side' ? th[seg.k] : wd[seg.k]);
+    strikes++;
+    if (pl <= 0) {
+      clang(0, false); msg = 'Too cold. Back in the fire'; msgT = 1.4; shake = 2; hitStop = 0.03;
+      spawn(sx, sy, 5, false); return;
+    }
+    const strength = pw.p * (pw.sweet ? 1.3 : 1);
+    const supported = seg.x >= FACE_L && seg.x <= FACE_R + 4;
+    const overHorn = !supported && seg.x > HORN_TIP && seg.x < FACE_L;
+    if (supported) {
+      const a = 4.6 * strength * pl;
+      for (let j = seg.k - 3; j <= seg.k + 3; j++) {
+        if (j < 0 || j >= NS) continue;
+        const g = Math.exp(-((j - seg.k) ** 2) / 3);
+        const t0 = th[j], w0 = wd[j];
+        let t1, w1;
+        if (view === 'side') { t1 = Math.max(2.5, t0 - a * g * 0.45); w1 = w0 + (t0 - t1) * 0.35; }
+        else { w1 = Math.max(4, w0 - a * g * 0.45); t1 = t0 + (w0 - w1) * 0.3; }
+        dl[j] *= (t0 * w0) / (t1 * w1);
+        th[j] = t1; wd[j] = w1;
+        squash[j] = Math.max(squash[j], g);
+        if (view === 'side') bendS[j] *= 0.5; else bendE[j] *= 0.5;
+      }
+    } else {
+      const bend = view === 'side' ? bendS : bendE;
+      bend[seg.k] += (overHorn ? 0.09 : 0.14) * strength * pl;
+      if (seg.k + 1 < NS) bend[seg.k + 1] += (overHorn ? 0.03 : 0.05) * strength * pl;
+      squash[seg.k] = 0.5;
+    }
+    hitStop = 0.045;
+    shake = 3 + 5 * strength;
+    clang(pl, pw.sweet);
+    spawn(sx, sy, Math.round(10 + 30 * pl * strength), true);
+    if (pw.sweet) { msg = 'Clean blow'; msgT = 0.9; }
+    else if (!supported) { msg = overHorn ? 'Bending over the horn' : 'Bending past the edge'; msgT = 1; }
+    if (navigator.vibrate) try { navigator.vibrate(pw.sweet ? 25 : 12); } catch (e) {}
+  }
+  function spawn(x, y, n, hot) {
+    for (let k = 0; k < n; k++) {
+      const a = -Math.PI / 2 + rand(-1.4, 1.4), sp = rand(80, 320);
+      parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: rand(0.2, 0.55), hot });
+    }
+    for (let k = 0; k < (hot ? 6 : 0); k++) parts.push({ x, y, vx: rand(-90, 90), vy: rand(-60, 10), life: 0, max: rand(0.4, 0.8), scale: true });
+  }
+
+  function onDown(e) {
+    e.preventDefault(); audio();
+    const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * LW, y = (e.clientY - r.top) / r.width * LW;
+    const seg = nearestSeg(x, y);
+    if (seg.d > 40) return;
+    holding = true; holdT = 0; strikeX = seg;
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+  function onUp() {
+    if (!holding) return;
+    holding = false;
+    const pw = strikePowerNow();
+    anim = { t: 0, seg: strikeX, pw };
+  }
+  cv.addEventListener('pointerdown', onDown);
+  cv.addEventListener('pointerup', onUp);
+  cv.addEventListener('pointercancel', () => { holding = false; });
+  document.getElementById('turn').addEventListener('click', () => { view = view === 'side' ? 'edge' : 'side'; msg = view === 'side' ? 'Side view: thickness' : 'Turned: working the width'; msgT = 1.4; });
+  document.getElementById('heat').addEventListener('click', () => { audio(); temp = 0.95; msg = 'Back to a bright orange-yellow'; msgT = 1.2; });
+  document.getElementById('reset').addEventListener('click', () => { reset(); });
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (hitStop > 0) { hitStop -= dt; }
+    else {
+      temp = Math.max(0, temp - 0.045 * dt);
+      if (holding) holdT += dt;
+      for (let k = 0; k < NS; k++) squash[k] = Math.max(0, squash[k] - dt * 9);
+      if (anim) {
+        anim.t += dt;
+        if (anim.t >= 0.06 && !anim.done) { anim.done = true; doStrike(anim.seg, anim.pw); }
+        if (anim.t > 0.24) anim = null;
+      }
+      for (const p of parts) { p.life += dt; p.vy += 700 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+      parts = parts.filter(p => p.life < p.max);
+      shake *= Math.exp(-dt * 18);
+      msgT -= dt;
+    }
+    draw();
+    requestAnimationFrame(frame);
+  }
+  function draw() {
+    c = c || fit(cv, LW, LH);
+    c.save();
+    const sx = reduceMotion ? 0 : rand(-1, 1) * shake, sy = reduceMotion ? 0 : rand(-1, 1) * shake;
+    c.translate(sx, sy);
+    bg(c, LW, LH, 0.22);
+    // forge glow behind
+    drawAnvil(c, FACE_L, FACE_Y, 0.9, 'lamp');
+    // target ghost (tapered point toward the left)
+    c.save(); c.setLineDash([3, 3]); c.strokeStyle = 'rgba(255,222,165,0.35)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(332, FACE_Y - 11);
+    if (view === 'side') { c.lineTo(190, FACE_Y - 7); c.lineTo(96, FACE_Y - 2.5); c.lineTo(80, FACE_Y); }
+    else { c.lineTo(170, FACE_Y - 22); c.quadraticCurveTo(110, FACE_Y - 22, 72, FACE_Y); }
+    c.stroke(); c.restore();
+    // bar
+    const pts = spine(), hs = heights();
+    drawBarShape(c, pts, hs, temp);
+    // tongs
+    c.strokeStyle = '#25262a'; c.lineWidth = 4; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(326, FACE_Y - 6); c.lineTo(360, FACE_Y - 18); c.moveTo(326, FACE_Y - 3); c.lineTo(360, FACE_Y + 6); c.stroke();
+    // hammer
+    let hx = null, hy = null, ang = -0.35;
+    if (holding) {
+      const pw = strikePowerNow();
+      hx = strikeX.x; hy = strikeX.y - 30 - pw.p * 70; ang = -0.35 - pw.p * 0.5;
+      // power ring
+      c.save(); c.translate(strikeX.x, strikeX.y - 6);
+      c.strokeStyle = 'rgba(255,255,255,0.15)'; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 16, 0, Math.PI * 2); c.stroke();
+      c.strokeStyle = pw.sweet ? '#fff1c9' : '#ff8a3d'; c.lineWidth = pw.sweet ? 4 : 3;
+      if (pw.sweet) { c.shadowColor = '#ffcf7a'; c.shadowBlur = 14; }
+      c.beginPath(); c.arc(0, 0, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pw.p); c.stroke();
+      c.restore();
+    } else if (anim) {
+      const t = anim.t;
+      const seg = anim.seg, top = seg.y - (view === 'side' ? th[seg.k] : wd[seg.k]);
+      if (t < 0.06) { const k = t / 0.06; hx = seg.x; hy = lerp(seg.y - 100, top - 18, k * k); ang = lerp(-0.85, -0.1, k); }
+      else { const k = (t - 0.06) / 0.18; hx = seg.x; hy = top - 18 - Math.sin(k * Math.PI) * 26; ang = -0.1 - k * 0.3; }
+    }
+    if (hx !== null) drawHammerSide(c, hx, hy, ang, 1);
+    // particles
+    c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+    for (const p of parts) {
+      const k = 1 - p.life / p.max;
+      if (p.scale) { c.fillStyle = `rgba(40,30,25,${k})`; c.fillRect(p.x, p.y, 2, 1.5); continue; }
+      c.strokeStyle = p.hot ? `rgba(255,${170 + 60 * k | 0},80,${k})` : `rgba(220,235,255,${k})`; c.lineWidth = 1.4;
+      c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx * 0.025, p.y - p.vy * 0.025); c.stroke();
+    }
+    c.restore();
+    // labels
+    label(c, view === 'side' ? 'SIDE VIEW · THICKNESS' : 'TURNED ¼ · WIDTH', 12, 16, 'left', '#d1ad62');
+    label(c, 'HORN', 62, FACE_Y + 26, 'left', 'rgba(185,171,152,0.6)', 9);
+    label(c, 'FACE', 190, FACE_Y + 26, 'center', 'rgba(185,171,152,0.6)', 9);
+    if (msgT > 0) { c.globalAlpha = clamp(msgT * 2); label(c, msg, LW / 2, 40, 'center', '#ebe2d5', 13); c.globalAlpha = 1; }
+    c.restore();
+    const len = dl.reduce((a, b) => a + b, 0);
+    document.getElementById('readout').textContent = `length ${(len / 212 * 100).toFixed(0)}%  ·  ${temp < 0.3 ? 'cold' : temp < 0.5 ? 'dull red' : temp < 0.7 ? 'orange' : 'yellow'}  ·  ${strikes} strikes`;
+  }
+  reset();
+  requestAnimationFrame(frame);
+  return { refit() { c = fit(cv, LW, LH); } };
+})();
+
+/* ======================= Static concept drawings ======================= */
+function drawViews() {
+  // side view panel
+  let c = fit(document.getElementById('viewSide'), 320, 190);
+  bg(c, 320, 190, 0.12);
+  drawAnvil(c, 100, 120, 0.8);
+  const n = 30;
+  let pts = straightSpine(300, 70, 120, n), hs = pts.map((p, k) => { const s = k / n; return s > 0.72 ? lerp(9, 1.5, (s - 0.72) / 0.28) : lerp(10, 9, s); });
+  c.save(); c.setLineDash([3, 3]); c.strokeStyle = 'rgba(255,222,165,0.4)';
+  c.beginPath(); c.moveTo(300, 110); c.lineTo(132, 111); c.lineTo(62, 120); c.stroke(); c.restore();
+  drawBarShape(c, pts, hs, 0.72);
+  label(c, 'thickness', 230, 92, 'center', '#d1ad62');
+  c.strokeStyle = '#d1ad62'; c.beginPath(); c.moveTo(230, 100); c.lineTo(230, 110); c.stroke();
+  label(c, 'bevel → edge', 92, 98, 'center', '#d1ad62');
+  // face view panel
+  c = fit(document.getElementById('viewFace'), 320, 190);
+  bg(c, 320, 190, 0.12);
+  drawAnvil(c, 100, 140, 0.8);
+  pts = straightSpine(300, 64, 140, n);
+  hs = pts.map((p, k) => { const s = k / n; return s < 0.25 ? 9 : s < 0.32 ? lerp(9, 24, (s - 0.25) / 0.07) : s < 0.78 ? 24 : 24 * Math.sqrt(Math.max(0, 1 - ((s - 0.78) / 0.22) ** 2)); });
+  c.save(); c.setLineDash([3, 3]); c.strokeStyle = 'rgba(255,222,165,0.4)';
+  c.beginPath(); c.moveTo(300, 131); c.lineTo(240, 131); c.lineTo(222, 114); c.lineTo(110, 114); c.quadraticCurveTo(70, 116, 58, 140); c.stroke(); c.restore();
+  drawBarShape(c, pts, hs, 0.72);
+  label(c, 'outline / width', 160, 96, 'center', '#d1ad62');
+  label(c, '↻ ¼ turn with the tongs', 300, 20, 'right', '#b9ab98');
+}
+
+function drawSlices() {
+  const c = fit(document.getElementById('slices'), 900, 220);
+  bg(c, 900, 220, 0.08);
+  const n = 24, x0 = 820, x1 = 120, y = 150;
+  // gentle bend near the tip
+  const pts = [[x0, y]]; let ang = Math.PI;
+  const dlen = (x0 - x1) / n;
+  for (let k = 0; k < n; k++) { if (k > 17) ang -= 0.05; pts.push([pts[k][0] + Math.cos(ang) * dlen, pts[k][1] + Math.sin(ang) * dlen]); }
+  const hs = pts.map((p, k) => k > 19 ? lerp(34, 10, (k - 19) / 5) : 34);
+  drawBarShape(c, pts, hs, 0.62, { glow: 0.6 });
+  const top = barPolygon(pts, hs);
+  c.strokeStyle = 'rgba(20,10,5,0.55)'; c.lineWidth = 1.2;
+  for (let k = 1; k < n; k++) { c.beginPath(); c.moveTo(pts[k][0], pts[k][1]); c.lineTo(top[k][0], top[k][1]); c.stroke(); }
+  // highlight one slice
+  const k = 8;
+  c.strokeStyle = '#ffffff'; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(pts[k][0], pts[k][1]); c.lineTo(top[k][0], top[k][1]); c.lineTo(top[k + 1][0], top[k + 1][1]); c.lineTo(pts[k + 1][0], pts[k + 1][1]); c.closePath(); c.stroke();
+  const mx = (pts[k][0] + pts[k + 1][0]) / 2;
+  c.strokeStyle = '#d1ad62'; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(mx, top[k][1] - 4); c.lineTo(mx, 40); c.stroke();
+  label(c, 'one slice:  width · thickness · bend · temperature', mx, 30, 'center', '#ebe2d5', 14);
+  label(c, 'spine', 860, y + 4, 'left', '#b9ab98', 12);
+  label(c, 'bent slices near the tip', pts[21][0], y + 40, 'center', '#b9ab98', 12);
+  label(c, 'held in the tongs →', 880, 112, 'right', '#b9ab98', 12);
+}
+
+function drawEffects() {
+  // flat
+  let c = fit(document.getElementById('fxFlat'), 300, 170);
+  bg(c, 300, 170, 0.08);
+  drawAnvil(c, 80, 120, 0.75);
+  let pts = straightSpine(280, 70, 120, 30);
+  let hs = pts.map((p, k) => { const d = Math.abs(k - 15); return d < 4 ? lerp(7, 14, d / 4) : 14; });
+  pts = pts.map((p, k) => [p[0] - (k > 15 ? 14 : k > 11 ? (k - 11) * 3.5 : 0), p[1]]);
+  drawBarShape(c, pts, hs, 0.78);
+  drawHammerSide(c, pts[15][0], 120 - 7 - 18, -0.1, 0.8);
+  sparks(c, pts[15][0], 112, 16, Math.PI * 0.9, -Math.PI / 2, 3);
+  label(c, '← longer', 40, 100, 'left', '#d1ad62');
+  // edge
+  c = fit(document.getElementById('fxEdge'), 300, 170);
+  bg(c, 300, 170, 0.08);
+  drawAnvil(c, 80, 120, 0.75);
+  pts = straightSpine(280, 70, 120, 30);
+  hs = pts.map((p, k) => { const d = Math.abs(k - 15); return d < 4 ? lerp(14, 24, d / 4) : 24; });
+  drawBarShape(c, pts, hs, 0.78);
+  drawHammerSide(c, pts[15][0], 120 - 14 - 18, -0.1, 0.8);
+  sparks(c, pts[15][0], 104, 12, Math.PI * 0.9, -Math.PI / 2, 9);
+  label(c, 'narrower here', pts[15][0], 150, 'center', '#d1ad62');
+  // horn
+  c = fit(document.getElementById('fxHorn'), 300, 170);
+  bg(c, 300, 170, 0.08);
+  drawAnvil(c, 120, 110, 0.75);
+  pts = [[290, 110]]; let ang = Math.PI;
+  for (let k = 0; k < 30; k++) { if (k >= 19) ang -= 0.075; pts.push([pts[k][0] + Math.cos(ang) * 7.4, pts[k][1] + Math.sin(ang) * 7.4]); }
+  hs = pts.map(() => 12);
+  drawBarShape(c, pts, hs, 0.78);
+  drawHammerSide(c, pts[22][0] + 4, pts[22][1] - 30, -0.5, 0.8);
+  sparks(c, pts[22][0], pts[22][1] - 12, 12, Math.PI * 0.9, -Math.PI / 2, 5);
+  label(c, 'bends around', 60, 160, 'left', '#d1ad62');
+}
+
+function drawStrikeFrames() {
+  const frames = [['st1', 0.55, false, false], ['st2', 1, true, false], ['st3', 1, false, true]];
+  frames.forEach(([id, p, sweet, hit], idx) => {
+    const c = fit(document.getElementById(id), 300, 190);
+    bg(c, 300, 190, 0.1 + (hit ? 0.12 : 0));
+    if (hit) c.translate(2, -1);
+    drawAnvil(c, 80, 140, 0.75);
+    const pts = straightSpine(280, 70, 140, 30);
+    const hs = pts.map((q, k) => hit && Math.abs(k - 15) < 4 ? 7 + Math.abs(k - 15) * 1.2 : 12);
+    drawBarShape(c, pts, hs, 0.8);
+    const hx = pts[15][0];
+    if (!hit) {
+      c.save(); c.translate(hx, 132);
+      c.strokeStyle = 'rgba(255,255,255,0.15)'; c.lineWidth = 4; c.beginPath(); c.arc(0, 0, 20, 0, Math.PI * 2); c.stroke();
+      c.strokeStyle = sweet ? '#fff1c9' : '#ff8a3d'; if (sweet) { c.shadowColor = '#ffcf7a'; c.shadowBlur = 16; }
+      c.lineWidth = sweet ? 5 : 4; c.beginPath(); c.arc(0, 0, 20, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p); c.stroke();
+      c.restore();
+      drawHammerSide(c, hx, 132 - 40 - p * 60, -0.35 - p * 0.5, 0.9);
+      // motion hint
+      c.strokeStyle = 'rgba(235,226,213,0.25)'; c.setLineDash([2, 4]);
+      c.beginPath(); c.moveTo(hx + 30, 120); c.quadraticCurveTo(hx + 70, 70, hx + 30, 20); c.stroke(); c.setLineDash([]);
+    } else {
+      drawHammerSide(c, hx, 140 - 7 - 18, -0.08, 0.9);
+      sparks(c, hx, 128, 34, Math.PI * 1.1, -Math.PI / 2, 11);
+      c.save(); c.globalCompositeOperation = 'lighter';
+      const g = c.createRadialGradient(hx, 132, 0, hx, 132, 50); g.addColorStop(0, 'rgba(255,220,150,0.6)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g; c.fillRect(hx - 50, 82, 100, 100); c.restore();
+      c.strokeStyle = 'rgba(255,240,210,0.5)'; c.lineWidth = 1.5;
+      for (let r = 0; r < 3; r++) { c.beginPath(); c.arc(hx, 150, 30 + r * 14, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
+      label(c, 'ring', hx + 64, 116, 'left', '#d1ad62');
+    }
+    label(c, ['HOLD', 'RELEASE NOW', 'CONTACT +45 MS'][idx], 12, 16, 'left', '#d1ad62');
+  });
+}
+
+function woodGrain(c, x, y, w, h, base, dark, seed) {
+  let sd = seed; const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+  c.fillStyle = base; c.fillRect(x, y, w, h);
+  c.strokeStyle = dark; c.lineWidth = 1;
+  for (let k = 0; k < 14; k++) {
+    const yy = y + r() * h, amp = 2 + r() * 4;
+    c.globalAlpha = 0.25 + r() * 0.35;
+    c.beginPath(); c.moveTo(x, yy);
+    for (let xx = x; xx <= x + w; xx += 8) c.lineTo(xx, yy + Math.sin(xx * 0.05 + k) * amp);
+    c.stroke();
+  }
+  c.restore();
+}
+function drawHandleCraft() {
+  // 1 blanks
+  let c = fit(document.getElementById('h1'), 220, 200);
+  bg(c, 220, 200, 0.06);
+  const woods = [['ash', '#cfae78', '#8d6b3e'], ['walnut', '#6b4129', '#2f1a10'], ['oak', '#b88f58', '#6f5230'], ['birch', '#e6d7b8', '#a8946d']];
+  woods.forEach((w, k) => {
+    const y = 26 + k * 42;
+    c.save(); c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = 6; c.shadowOffsetY = 3;
+    c.fillStyle = w[1]; c.fillRect(30, y, 160, 28); c.restore();
+    woodGrain(c, 30, y, 160, 28, w[1], w[2], 7 + k * 13);
+    if (k === 1) { c.strokeStyle = '#ff8a3d'; c.lineWidth = 2; c.strokeRect(26, y - 4, 168, 36); }
+    label(c, w[0], 110, y + 14, 'center', k === 1 || k === 0 && false ? '#ebe2d5' : '#16110e', 11);
+  });
+  // 2 carve
+  c = fit(document.getElementById('h2'), 220, 200);
+  bg(c, 220, 200, 0.06);
+  c.save();
+  c.beginPath(); c.moveTo(20, 80); c.lineTo(120, 80); c.quadraticCurveTo(150, 70, 200, 78); c.lineTo(200, 122); c.quadraticCurveTo(150, 130, 120, 120); c.lineTo(20, 120); c.closePath();
+  c.clip(); woodGrain(c, 0, 60, 220, 80, '#6b4129', '#2f1a10', 5); c.restore();
+  c.fillStyle = 'rgba(107,65,41,0.35)'; c.fillRect(20, 70, 100, 10); c.fillRect(20, 120, 100, 10);
+  c.setLineDash([3, 3]); c.strokeStyle = 'rgba(255,222,165,0.5)'; c.strokeRect(20, 70, 180, 60); c.setLineDash([]);
+  // shavings
+  c.strokeStyle = '#c99a6a'; c.lineWidth = 3; c.lineCap = 'round';
+  [[60, 52, 9], [90, 44, 7], [120, 56, 8]].forEach(([x, y, r]) => { c.beginPath(); c.arc(x, y, r, 0.2, Math.PI * 1.7); c.stroke(); });
+  // drawknife
+  c.fillStyle = '#8d939c'; c.fillRect(70, 70, 70, 6);
+  c.fillStyle = '#7a5232'; c.fillRect(56, 60, 10, 22); c.fillRect(144, 60, 10, 22);
+  label(c, '← pull', 40, 160, 'left', '#d1ad62');
+  // 3 sand
+  c = fit(document.getElementById('h3'), 220, 200);
+  bg(c, 220, 200, 0.06);
+  woodGrain(c, 20, 80, 180, 40, '#6b4129', '#2f1a10', 9);
+  // fuzzy right half
+  c.strokeStyle = 'rgba(200,160,120,0.45)'; c.lineWidth = 1;
+  for (let k = 0; k < 120; k++) { const x = 115 + Math.random() * 85, y = 80 + Math.random() * 40; c.beginPath(); c.moveTo(x, y); c.lineTo(x + rand(-2, 2), y - rand(1, 3)); c.stroke(); }
+  const sheen = c.createLinearGradient(0, 80, 0, 120); sheen.addColorStop(0, 'rgba(255,255,255,0.18)'); sheen.addColorStop(0.3, 'rgba(255,255,255,0)');
+  c.fillStyle = sheen; c.fillRect(20, 80, 95, 40);
+  c.fillStyle = '#c8b48a'; c.fillRect(90, 58, 44, 22); c.fillStyle = '#5c4a35'; c.fillRect(90, 50, 44, 8);
+  label(c, '⟷', 112, 40, 'center', '#ebe2d5', 16);
+  ['80', '180', '320'].forEach((g, k) => {
+    c.fillStyle = k === 1 ? '#ff8a3d' : '#2f2722'; c.fillRect(34 + k * 54, 148, 46, 24);
+    label(c, g + ' grit', 57 + k * 54, 160, 'center', k === 1 ? '#16110e' : '#b9ab98', 10);
+  });
+  // 4 oil & wrap
+  c = fit(document.getElementById('h4'), 220, 200);
+  bg(c, 220, 200, 0.06);
+  woodGrain(c, 20, 60, 180, 34, '#6b4129', '#2f1a10', 21);
+  c.fillStyle = 'rgba(40,18,8,0.45)'; c.fillRect(20, 60, 100, 34);
+  const sh = c.createLinearGradient(0, 60, 0, 94); sh.addColorStop(0, 'rgba(255,240,200,0.3)'); sh.addColorStop(0.25, 'rgba(255,240,200,0)');
+  c.fillStyle = sh; c.fillRect(20, 60, 100, 34);
+  c.fillStyle = '#e9d9b6'; c.beginPath(); c.ellipse(128, 77, 12, 18, 0.2, 0, Math.PI * 2); c.fill();
+  label(c, 'oiled', 70, 108, 'center', '#d1ad62');
+  // wrap
+  c.fillStyle = '#5a3a22'; c.fillRect(20, 130, 180, 30);
+  c.strokeStyle = '#2a170c'; c.lineWidth = 2;
+  for (let x = 14; x < 200; x += 12) { c.beginPath(); c.moveTo(x, 160); c.lineTo(x + 14, 130); c.stroke(); }
+  c.fillStyle = '#d9b25a'; [60, 110, 160].forEach(x => { c.beginPath(); c.arc(x, 145, 3.2, 0, Math.PI * 2); c.fill(); });
+  label(c, 'leather + rivets', 110, 180, 'center', '#d1ad62');
+}
+
+function drawLooks() {
+  // A lamplight
+  let c = fit(document.getElementById('lookA'), 300, 220);
+  c.fillStyle = '#1a120d'; c.fillRect(0, 0, 300, 220);
+  let g = c.createRadialGradient(60, 60, 10, 60, 60, 300); g.addColorStop(0, 'rgba(255,140,60,0.45)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 300, 220);
+  c.fillStyle = '#3a2418'; c.beginPath(); c.arc(60, 70, 46, Math.PI, 0); c.lineTo(106, 110); c.lineTo(14, 110); c.fill();
+  g = c.createRadialGradient(60, 100, 4, 60, 100, 40); g.addColorStop(0, '#ffe2a0'); g.addColorStop(0.5, '#ff7a28'); g.addColorStop(1, '#4a1408');
+  c.fillStyle = g; c.beginPath(); c.arc(60, 92, 26, Math.PI, 0); c.lineTo(86, 108); c.lineTo(34, 108); c.fill();
+  drawAnvil(c, 130, 150, 0.7, 'lamp');
+  drawBarShape(c, straightSpine(290, 110, 150, 20), new Array(21).fill(8), 0.8);
+  drawHammerSide(c, 190, 100, -0.6, 0.8, 'lamp');
+  g = c.createLinearGradient(0, 0, 0, 220); g.addColorStop(0.7, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.5)'); c.fillStyle = g; c.fillRect(0, 0, 300, 220);
+  // B woodcut
+  c = fit(document.getElementById('lookB'), 300, 220);
+  c.fillStyle = '#efe4cc'; c.fillRect(0, 0, 300, 220);
+  c.strokeStyle = 'rgba(12,10,9,0.18)'; c.lineWidth = 1;
+  for (let y = 8; y < 220; y += 7) { c.beginPath(); c.moveTo(0, y); c.lineTo(300, y + 3); c.stroke(); }
+  c.fillStyle = '#2b2622'; c.beginPath(); c.arc(60, 70, 46, Math.PI, 0); c.lineTo(106, 110); c.lineTo(14, 110); c.fill();
+  c.strokeStyle = '#0c0a09'; c.lineWidth = 3; c.stroke();
+  c.fillStyle = '#e2631e'; c.beginPath(); c.moveTo(40, 108); c.quadraticCurveTo(46, 80, 56, 90); c.quadraticCurveTo(62, 66, 70, 92); c.quadraticCurveTo(78, 80, 82, 108); c.fill(); c.stroke();
+  drawAnvil(c, 130, 150, 0.7, 'wood');
+  drawBarShape(c, straightSpine(290, 110, 150, 20), new Array(21).fill(8), 0.8, { style: 'wood' });
+  drawHammerSide(c, 190, 100, -0.6, 0.8, 'wood');
+  // C clay
+  c = fit(document.getElementById('lookC'), 300, 220);
+  g = c.createLinearGradient(0, 0, 0, 220); g.addColorStop(0, '#f3d9c2'); g.addColorStop(1, '#e0b99a');
+  c.fillStyle = g; c.fillRect(0, 0, 300, 220);
+  c.fillStyle = 'rgba(120,60,30,0.18)'; c.beginPath(); c.ellipse(200, 205, 110, 12, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#c8705a'; c.beginPath(); c.roundRect ? c.roundRect(16, 34, 92, 82, 30) : c.rect(16, 34, 92, 82); c.fill();
+  c.fillStyle = '#ffb36b'; c.beginPath(); c.roundRect ? c.roundRect(36, 70, 52, 40, 16) : c.rect(36, 70, 52, 40); c.fill();
+  c.fillStyle = '#ffe08a'; c.beginPath(); c.arc(62, 96, 10, 0, Math.PI * 2); c.fill();
+  drawAnvil(c, 130, 150, 0.7, 'clay');
+  drawBarShape(c, straightSpine(290, 110, 150, 20), new Array(21).fill(9), 0.8, { style: 'clay' });
+  drawHammerSide(c, 190, 100, -0.6, 0.8, 'clay');
+}
+
+function drawAll() { drawViews(); drawSlices(); drawEffects(); drawStrikeFrames(); drawHandleCraft(); drawLooks(); lab.refit(); }
+let rt = null;
+window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(drawAll, 150); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawAll); else drawAll();
+drawAll();
+</script>
