@@ -392,12 +392,16 @@ const CONFIG = {
   crackChance:   0.6,
   // Hammer
   hammerPower:   1.6,   // mm a Heavy blow takes off at full heat (the main "strength" knob)
-  hammerWidth:   3.2,   // how wide each blow spreads along the bar, in slices
-  spreadExp:     0.5,   // on the flat, how much of the squeeze goes into width (rest goes into length)
+  hammerWidth:   2.2,   // how wide each blow spreads along the bar, in slices (smaller = finer control)
+  spreadExp:     0.35,  // on the flat, how much of the squeeze goes into width (rest goes into length)
   edgeThicken:   0.3,   // on edge, how much a blow thickens the bar
   hornWrap:      0.26,  // radians of curve a Heavy blow wraps over the horn
   holdRise:      0.55,  // seconds to wind up to a Heavy blow
   sweetWindow:   0.25,  // seconds the Clean window stays open
+  // Starting bar
+  billetThick:   9,     // mm
+  billetWidth:   26,    // mm, close to the finished blade width so you mostly draw it out
+  spareSteel:    0.06,  // extra steel beyond what a perfect dagger needs (0.06 = 6% spare)
   // Woodwork
   carveRate:     1.0,   // how fast the drawknife takes wood off
   sandRate:      0.004, // how fast sanding smooths per pixel of scrubbing
@@ -437,6 +441,9 @@ function target(a) {
   const wd = a < 180 ? 30 : 30 * Math.sqrt(Math.max(0, 1 - ((a - 180) / (BLADE_END - 180)) ** 2));
   return { th, wd };
 }
+// how much steel a perfect dagger contains, so the starting bar always holds enough
+let TARGET_VOLUME = 0;
+function computeTargetVolume() { let v = 0; for (let a = 0.05; a < BLADE_END; a += 0.1) { const t = target(a); v += t.th * t.wd * 0.1; } TARGET_VOLUME = v; }
 function targetBend(a) { return state.order === 'curved' && a > 90 ? CURVE_TARGET / (BLADE_END - 90) : 0; }
 function smooth01(k) { k = clamp(k); return k * k * (3 - 2 * k); }
 
@@ -494,8 +501,10 @@ let parts = [], floats = [];
 let quenchPose = null;
 
 function resetBar() {
-  const n = 60;
-  bar.th = new Array(n).fill(8); bar.wd = new Array(n).fill(24); bar.dl = new Array(n).fill(2.3);
+  const area = C.billetThick * C.billetWidth;
+  const len = TARGET_VOLUME * (1 + C.spareSteel) / area;
+  const n = Math.round(len / 2.3);
+  bar.th = new Array(n).fill(C.billetThick); bar.wd = new Array(n).fill(C.billetWidth); bar.dl = new Array(n).fill(len / n);
   bar.bF = new Array(n).fill(0); bar.bE = new Array(n).fill(0); bar.T = new Array(n).fill(0.05);
   bar.crack = new Array(n).fill(0); bar.squash = new Array(n).fill(0);
   bar.loc = 'anvil'; bar.orient = 'flat'; bar.mode = 'face'; bar.move = null;
@@ -503,6 +512,7 @@ function resetBar() {
 }
 const NS = () => bar.th.length;
 const barLen = () => bar.dl.reduce((a, b) => a + b, 0);
+const barVolume = () => { let v = 0; for (let k = 0; k < bar.th.length; k++) v += bar.th[k] * bar.wd[k] * bar.dl[k]; return v; };
 
 /* ===================== Bar geometry ===================== */
 function bends() { return bar.orient === 'flat' ? bar.bF : bar.bE; }
@@ -1267,9 +1277,25 @@ function drawProfiles() {
     top.push([x, y]); bot.push([x, y]);
     ctx.beginPath(); top.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); for (let i = bot.length - 1; i >= 0; i--) ctx.lineTo(bot[i][0], bot[i][1]); ctx.closePath();
     const mt = maxT(); ctx.fillStyle = mt > 0.3 ? heat(Math.min(0.9, mt)) : '#7c8088'; ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
+    // red where this slice is already thinner / narrower than the dagger needs
+    let arc = 0;
+    for (let k = 0; k < NS(); k++) {
+      const a = arc + bar.dl[k] / 2; arc += bar.dl[k];
+      if (a > BLADE_END) break;
+      const t = target(a), cur = r.get(k), want = r.tget(a);
+      if (cur < want - (r.name.startsWith('THICK') ? 0.8 : 2.0)) {
+        ctx.fillStyle = 'rgba(255,90,60,0.9)';
+        ctx.fillRect(top[k][0] - 0.5, top[k][1] - 2, Math.max(1, top[k + 1][0] - top[k][0]) + 1, 2);
+        ctx.fillRect(bot[k][0] - 0.5, bot[k][1], Math.max(1, bot[k + 1][0] - bot[k][0]) + 1, 2);
+      }
+      void t;
+    }
     for (let k = 0; k < NS(); k++) if (bar.crack[k]) { ctx.fillStyle = '#1a0a06'; ctx.fillRect(top[k][0] - 1, top[k][1], 2, bot[k][1] - top[k][1]); }
   }
   label(ctx, 'tang', x0, MINI_TOP + 92, 'right', 'rgba(185,171,152,0.6)', 9);
+  const steel = barVolume() / TARGET_VOLUME;
+  label(ctx, `${barLen().toFixed(0)} / ${BLADE_END} mm long · steel ${Math.round(steel * 100)}%`, x0, MINI_TOP + 7, 'right', steel >= 1 ? 'rgba(235,226,213,0.75)' : 'rgba(255,120,90,0.9)', 9);
+  label(ctx, 'red = thinner than the order', LW / 2 + 10, MINI_TOP + 92, 'center', 'rgba(255,120,90,0.7)', 9);
   label(ctx, 'tip →', 16, MINI_TOP + 92, 'left', 'rgba(185,171,152,0.6)', 9);
 }
 
@@ -1589,6 +1615,7 @@ document.getElementById('gAgain').addEventListener('click', () => {
 document.getElementById('gView').addEventListener('click', () => { state.view = true; document.getElementById('grade').classList.add('hidden'); });
 
 window.addEventListener('resize', () => { layout(); benchLayout(); });
+computeTargetVolume();
 layout(); resetBar(); resetHandle(); benchLayout();
 let last = performance.now();
 function frame(now) {
