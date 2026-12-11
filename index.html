@@ -1357,6 +1357,23 @@ function heatGlow(t) {
   const a = stops[k], b = stops[k + 1], f = clamp((t - a[0]) / (b[0] - a[0]));
   return [lerp(a[1], b[1], f), lerp(a[2], b[2], f), lerp(a[3], b[3], f), lerp(a[4], b[4], f)];
 }
+// a small tile of steel grain and pits, made once and repeated
+let _steelPat = null;
+function steelPattern() {
+  if (_steelPat) return _steelPat;
+  const t = document.createElement('canvas'); t.width = t.height = 96;
+  const c = t.getContext('2d');
+  for (let k = 0; k < 340; k++) {
+    const p = SPECK[k % SPECK.length], q = SPECK[(k * 7 + 3) % SPECK.length];
+    const x = ((p[0] + q[1] * 0.37) % 1) * 96, y = ((p[1] + q[0] * 0.61) % 1) * 96;
+    c.fillStyle = (k % 3) ? `rgba(0,0,0,${0.1 + q[2] * 0.12})` : `rgba(255,255,255,${0.05 + p[2] * 0.05})`;
+    c.fillRect(x, y, 1 + q[2] * 1.4, 1 + p[2]);
+  }
+  // faint long grain from the rolling of the bar
+  for (let k = 0; k < 10; k++) { const y = (SPECK[k + 40][0] * 96); c.fillStyle = 'rgba(0,0,0,0.05)'; c.fillRect(0, y, 96, 1); }
+  _steelPat = ctx.createPattern(t, 'repeat');
+  return _steelPat;
+}
 function smoothPath(pts) {
   const n = pts.length; if (n < 3) return;
   ctx.beginPath();
@@ -1377,7 +1394,8 @@ function drawMetal(pc) {
   ctx.fillStyle = g; ctx.fill();
   ctx.restore();
   ctx.save(); smoothPath(w); ctx.clip();
-  speckle(ctx, minX, minY, maxX - minX, maxY - minY, Math.min(220, ((maxX - minX) * (maxY - minY)) / 30 | 0), 0.06, 0.18);
+  // surface texture is fixed to the piece, so it travels and turns with the metal
+  ctx.save(); ctx.translate(pc.x, pc.y); ctx.rotate(pc.ang); ctx.fillStyle = steelPattern(); ctx.fillRect(-240, -240, 480, 480); ctx.restore();
   if (hot[3] > 0.02) {
     // glowing metal: brighter in the middle, a touch darker at the edges where it loses heat
     const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, R = Math.max(maxX - minX, maxY - minY) * 0.75;
