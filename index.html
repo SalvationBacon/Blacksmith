@@ -95,7 +95,7 @@
   <div class="row mat">
     <button class="slot" id="bIngot"><svg viewBox="0 0 30 22" aria-hidden="true"><path d="M5 17 L8 6 H22 L25 17 Z" fill="#8f949c"/></svg>Iron bar <b id="nIngot">1</b></button>
     <button class="slot" id="bBranch"><svg viewBox="0 0 30 22" aria-hidden="true"><rect x="2" y="9" width="26" height="4" rx="2" fill="#c49a64"/></svg>Ash branch <b id="nBranch">1</b></button>
-    <button class="slot" id="bHelp" onclick="document.getElementById('start').classList.remove('hidden')"><svg viewBox="0 0 30 22" aria-hidden="true"><circle cx="15" cy="11" r="8" fill="none" stroke="#d1ad62" stroke-width="2"/><text x="15" y="15" font-size="11" text-anchor="middle" fill="#d1ad62">?</text></svg>How to</button>
+    <button class="slot" id="bHelp" onclick="document.getElementById('start').classList.remove('hidden'); document.getElementById('bBack').classList.toggle('hidden', !document.getElementById('top').dataset.working)"><svg viewBox="0 0 30 22" aria-hidden="true"><circle cx="15" cy="11" r="8" fill="none" stroke="#d1ad62" stroke-width="2"/><text x="15" y="15" font-size="11" text-anchor="middle" fill="#d1ad62">?</text></svg>How to</button>
   </div>
 </div>
 
@@ -114,6 +114,7 @@
       <li><b>Grind</b> the edge by pressing the blade against the stone.</li>
       <li><b>Rivet</b> the grip and blade where they overlap, lay it on the board and hand it over.</li>
     </ul>
+    <button id="bBack" class="alt hidden" onclick="document.getElementById('start').classList.add('hidden')">Back to my work</button>
   </div>
 </div>
 
@@ -375,6 +376,7 @@ function label(c, text, x, y, align = 'left', col = '#b9ab98', size = 11) {
 const CONFIG = {
   // Heat
   heatRate:      0.45,  // how fast metal heats in the fire
+  spareMetal:    0.15,  // the bar holds this much more steel than the drawing needs (0.15 = 15% spare)
   stayHot:       true,  // once metal has been heated it stays hot, so there's no going back and forth to the fire
   coolRate:      0.045, // how fast it cools outside the fire (only when stayHot is false)
   boardCool:     0.6,   // how fast it cools while laid on the drawing board to check the fit
@@ -434,7 +436,7 @@ function layout() {
 /* ===================== Orders, drawn in chalk ===================== */
 // Each order is a set of parts drawn in a 150 x 300 box (scaled to the board). Each part has a material.
 function daggerBlade() {
-  const pts = [], cx = 75, top = 18, len = 150, hw = 13, wAt = s => s < 0.28 ? hw * Math.pow(Math.sin(s / 0.28 * Math.PI / 2), 0.8) : hw * (1 - 0.1 * (s - 0.28));
+  const pts = [], cx = 75, top = 18, len = 150, hw = 13, wAt = s => { s = clamp(s); return s < 0.28 ? hw * Math.pow(Math.sin(s / 0.28 * Math.PI / 2), 0.8) : hw * (1 - 0.1 * (s - 0.28)); };
   for (let s = 0; s <= 1.0001; s += 0.04) pts.push([cx - wAt(s), top + s * len]);
   for (let s = 1; s >= -0.0001; s -= 0.04) pts.push([cx + wAt(s), top + s * len]);
   return pts;
@@ -449,7 +451,7 @@ function sickleBlade() {
 }
 const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 const ORDERS = {
-  dagger: { name: 'Dagger', desc: 'A straight blade and a grip. Draw the bar out long.', ingot: [46, 58], branch: 150,
+  dagger: { name: 'Dagger', desc: 'A straight blade and a grip. Draw the bar out long.', ingot: [46, 58], branch: 150,  /* ingot gives the bar's proportions; its size comes from the drawing */
     parts: [{ kind: 'metal', label: 'iron', poly: daggerBlade(), lx: 92, ly: 90 }, { kind: 'wood', label: 'ash', poly: rect(68, 174, 82, 252), lx: 88, ly: 214 }],
     marks: [[75, 186], [75, 216]] },
   hatchet: { name: 'Hatchet', desc: 'A flared axe head on a long haft. Spread the bit wide.', ingot: [44, 54], branch: 262,
@@ -629,7 +631,7 @@ const HAMMERS = {
 function newJob() {
   pieces = []; rivets = []; parts = []; floats = [];
   state.stock = { ingot: 1, branch: 1, rivet: 2 };
-  state.strikes = 0; state.selected = null; state.tool = 'hammer';
+  state.strikes = 0; state.selected = null; state.tool = 'hammer'; state.told = {};
   Object.assign(hm, { x: ANVIL_L - 60, y: ANVIL_Y - 120, vx: 0, vy: 0, held: false });
   Object.assign(saw, { x: 300, y: FIRE.y - 100, held: false });
   syncTray();
@@ -638,7 +640,11 @@ function spawn(kind) {
   if (state.stock[kind] <= 0) { say('None left for this job', LW / 2, FIRE.y + FIRE.h + 44); return; }
   state.stock[kind]--;
   let pc;
-  if (kind === 'ingot') { const [iw, ih] = ORDERS[state.order].ingot; pc = makeMetal(iw, ih, 262, FIRE.y + 34); pc.T = 0.05; say('Iron bar: heat it in the fire', LW / 2, FIRE.y + FIRE.h + 44); }
+  if (kind === 'ingot') {
+    // enough steel to fill the drawing's iron parts, plus some spare for grinding
+    const need = orderParts().filter(pt => pt.kind === 'metal').reduce((t, pt) => t + polyArea(pt.pts), 0) * (1 + C.spareMetal);
+    const [aw, ah] = ORDERS[state.order].ingot, k = Math.sqrt(need / (aw * ah));
+    pc = makeMetal(Math.round(aw * k), Math.round(ah * k), 262, FIRE.y + 34); pc.T = 0.05; say('Iron bar: heat it in the fire', LW / 2, FIRE.y + FIRE.h + 44); }
   else { const bl = ORDERS[state.order].branch || 150; pc = makePiece('wood', bl, 14, Math.min(LW - bl / 2 - 6, 290), FIRE.y - 40, Math.ceil((bl + 40) / CELL)); pc.ang = 0; say('Ash branch: saw a grip to length', LW / 2, FIRE.y + FIRE.h + 44); }
   state.selected = pc;
   sfx.clink(); syncTray();
@@ -1045,6 +1051,7 @@ document.getElementById('bDone').addEventListener('click', () => {
   showGrade();
 });
 document.getElementById('bRestart').addEventListener('click', () => { sfx.unlock(); newJob(); });
+function sayOnce(key, text, x, y, col) { state.told = state.told || {}; if (state.told[key]) return; state.told[key] = true; say(text, x, y, col); }
 function say(text, x, y, col = '#ebe2d5') { let yy = y; while (floats.some(f => Math.abs(f.y - yy) < 15 && f.t > 0.3)) yy += 16; floats.push({ text, x: clamp(x, 90, LW - 90), y: yy, t: 1.8, col }); }
 function vibrate(ms) { if (C.haptics && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} }
 
@@ -1215,11 +1222,11 @@ function update(dt) {
     const onB = cx > BOARD.x && cx < BOARD.x + BOARD.w && cy > BOARD.y && cy < BOARD.y + BOARD.h;
     if (inFire) pc.T += (1 - pc.T) * C.heatRate * dt;
     else if (onB) {   // checking the fit against the drawing lets it cool: reheat before forging again
-      if (pc.lit) { pc.lit = false; say('It cools while you check it. Reheat it in the fire', LW / 2, FIRE.y + FIRE.h + 44, '#bcd6ff'); }
+      if (pc.lit) { pc.lit = false; sayOnce('cools', 'It cools while you check it. Reheat it in the fire', LW / 2, FIRE.y + FIRE.h + 44, '#bcd6ff'); }
       pc.T = Math.max(0, pc.T - C.boardCool * dt);
     }
     else if (!(C.stayHot && pc.lit)) pc.T = Math.max(0, pc.T - C.coolRate * (0.4 + pc.T) * dt);
-    if (C.stayHot && pc.T >= 0.8 && !pc.lit) { pc.lit = true; say('Glowing. It will stay hot while you work', LW / 2, FIRE.y + FIRE.h + 44, '#ffd08a'); }
+    if (C.stayHot && pc.T >= 0.8 && !pc.lit) { pc.lit = true; sayOnce('glow', 'Glowing. It will stay hot while you work', LW / 2, FIRE.y + FIRE.h + 44, '#ffd08a'); }
 
   }
   updateHammer(dt);
@@ -1541,7 +1548,7 @@ function draw() {
 for (const [id, O] of Object.entries(ORDERS)) {
   const b = document.createElement('button'); b.className = 'order';
   b.innerHTML = `<span class="nm">${O.name}</span><span class="ds">${O.desc}</span>`;
-  b.addEventListener('click', () => { sfx.unlock(); state.order = id; partsCache = null; document.getElementById('start').classList.add('hidden'); state.phase = 'work'; newJob(); });
+  b.addEventListener('click', () => { sfx.unlock(); state.order = id; partsCache = null; document.getElementById('start').classList.add('hidden'); state.phase = 'work'; document.getElementById('top').dataset.working = '1'; newJob(); });
   document.getElementById('orders').appendChild(b);
 }
 document.getElementById('gAgain').addEventListener('click', () => { document.getElementById('grade').classList.add('hidden'); state.phase = 'start'; document.getElementById('start').classList.remove('hidden'); });
