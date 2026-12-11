@@ -102,7 +102,7 @@
     <p>Match the chalk drawing on the board: an iron blade and an ash grip, riveted together. Everything is done by hand.</p>
     <ul>
       <li><b>Move</b> pieces by dragging them. <b>Turn</b> a piece with the ↻ knob above it, or twist with two fingers.</li>
-      <li><b>Heat</b> the iron by holding it in front of the fire until it glows.</li>
+      <li><b>Heat</b> the iron once by holding it in front of the fire until it glows. It stays hot while you work.</li>
       <li><b>Forge:</b> stand the hot bar on the anvil, grab the hammer and swing it down. The metal squashes where you hit and spreads sideways. Faster swings move more. Turn the piece to work different edges.</li>
       <li><b>Check</b> by laying the piece on the board. Accuracy shows at the top.</li>
       <li><b>Saw</b> the branch to length: rest the blade on it and drag back and forth.</li>
@@ -371,7 +371,8 @@ function label(c, text, x, y, align = 'left', col = '#b9ab98', size = 11) {
 const CONFIG = {
   // Heat
   heatRate:      0.45,  // how fast metal heats in the fire
-  coolRate:      0.045, // how fast it cools outside the fire
+  stayHot:       true,  // once metal has been heated it stays hot, so there's no going back and forth to the fire
+  coolRate:      0.045, // how fast it cools outside the fire (only when stayHot is false)
   workTemp:      0.35,  // below this, blows don't move the metal
   // Hammer
   hammerPower:   3.6,   // px of metal a full-strength flat blow crushes at full heat (main "strength" knob)
@@ -1038,7 +1039,9 @@ function update(dt) {
     if (pc.kind !== 'metal') continue;
     const [cx, cy] = groupCenter(pc);
     const inFire = cx > FIRE.x && cx < FIRE.x + FIRE.w && cy > FIRE.y - 20 && cy < FIRE.y + FIRE.h + 10;
-    pc.T = inFire ? pc.T + (1 - pc.T) * C.heatRate * dt : Math.max(0, pc.T - C.coolRate * (0.4 + pc.T) * dt);
+    if (inFire) pc.T += (1 - pc.T) * C.heatRate * dt;
+    else if (!(C.stayHot && pc.lit)) pc.T = Math.max(0, pc.T - C.coolRate * (0.4 + pc.T) * dt);
+    if (C.stayHot && pc.T >= 0.8 && !pc.lit) { pc.lit = true; say('Glowing. It will stay hot while you work', LW / 2, FIRE.y + FIRE.h + 44, '#ffd08a'); }
     if (Math.abs(pc.T - pc.lastT) > 0.01) pc.dirty = true;
   }
   updateHammer(dt);

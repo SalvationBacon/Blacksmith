@@ -5,7 +5,7 @@ A single-file mobile web game about hand-forging. Open `index.html` in a browser
 **The order:** match the chalk drawing of a dagger: an iron blade and an ash grip, riveted together.
 
 - **Move** pieces by dragging them. **Turn** a piece with the knob above it, or twist with two fingers (right-drag with a mouse).
-- **Heat** the iron by holding it in front of the fire until it glows.
+- **Heat** the iron once by holding it in front of the fire until it glows. It then stays hot while you work (set `stayHot: false` to bring back cooling).
 - **Forge:** stand the hot metal on the anvil, grab the hammer and swing it down. The metal squashes where it's hit and spreads sideways, and faster swings move more. Lay the bar on its side and work along the top to draw it out longer.
 - **Check** by laying pieces on the board. Accuracy shows at the top.
 - **Saw** the branch: rest the blade on the wood and drag back and forth until it cuts through.
