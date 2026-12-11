@@ -102,8 +102,8 @@
     <p>Match the chalk drawing on the board: an iron blade and an ash grip, riveted together. Everything is done by hand.</p>
     <ul>
       <li><b>Move</b> pieces by dragging them. <b>Turn</b> a piece with the ↻ knob above it, or twist with two fingers.</li>
-      <li><b>Heat</b> the iron once by holding it in front of the fire until it glows. It stays hot while you work.</li>
-      <li><b>Forge:</b> stand the hot bar on the anvil, grab the hammer and swing it down. The metal squashes where you hit and spreads sideways. Faster swings move more. Turn the piece to work different edges.</li>
+      <li><b>Heat</b> the iron by holding it in front of the fire until it glows. It stays hot while you work, but cools when you lay it on the board to check it, so reheat it after.</li>
+      <li><b>Forge:</b> stand the hot bar on the anvil, grab the hammer and swing it down. Everything under the hammer face presses down flat and the metal spreads out sideways. Faster swings move more. Work along the top to draw it out, and turn the piece to work corners and edges.</li>
       <li><b>Check</b> by laying the piece on the board. Accuracy shows at the top.</li>
       <li><b>Saw</b> the branch to length: rest the blade on it and drag back and forth.</li>
       <li><b>Grind</b> the edge by pressing the blade against the stone.</li>
@@ -373,9 +373,10 @@ const CONFIG = {
   heatRate:      0.45,  // how fast metal heats in the fire
   stayHot:       true,  // once metal has been heated it stays hot, so there's no going back and forth to the fire
   coolRate:      0.045, // how fast it cools outside the fire (only when stayHot is false)
+  boardCool:     0.6,   // how fast it cools while laid on the drawing board to check the fit
   workTemp:      0.35,  // below this, blows don't move the metal
   // Hammer
-  hammerPower:   3.6,   // px of metal a full-strength flat blow crushes at full heat (main "strength" knob)
+  hammerPower:   4,     // px of metal a full-strength flat blow crushes at full heat (main "strength" knob)
   swingMin:      300,   // px/s: slower than this the hammer just rests on the metal
   swingFull:     1100,  // px/s: a full-strength swing
   liftSpring:    150,   // how fast the hammer rises with your finger (lower = heavier)
@@ -442,7 +443,7 @@ function inGrip(px, py) {
 }
 
 /* ===================== Pieces: flat plates of metal or wood on a fine grid ===================== */
-const CELL = 2;           // px per grid cell
+const CELL = 1.5;         // px per grid cell (finer = smoother outlines)
 let pieces = [], nextId = 1, rivets = [];
 function makePiece(kind, wPx, hPx, x, y, G) {
   G = G || Math.ceil(Math.max(wPx, hPx) * 1.2 / CELL) + 8;
@@ -452,6 +453,7 @@ function makePiece(kind, wPx, hPx, x, y, G) {
   const cw = Math.round(wPx / CELL), ch = Math.round(hPx / CELL), i0 = Math.floor((G - cw) / 2), j0 = Math.floor((G - ch) / 2);
   for (let j = j0; j < j0 + ch; j++) for (let i = i0; i < i0 + cw; i++) pc.m[j * G + i] = 1;
   pc.cv.width = G * 2; pc.cv.height = G * 2;
+  computeBB(pc);
   pieces.push(pc);
   return pc;
 }
@@ -468,7 +470,13 @@ function massAt(pc, px, py) {
   if (i < 0 || j < 0 || i >= pc.G || j >= pc.G) return 0;
   return pc.m[j * pc.G + i];
 }
-function eachCell(pc, fn) { const G = pc.G; for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const k = j * G + i; if (pc.m[k] > 0.02) fn(i, j, k); } }
+// only scan the part of the grid that holds material
+function computeBB(pc) {
+  const G = pc.G; let i0 = G, i1 = -1, j0 = G, j1 = -1;
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) if (pc.m[j * G + i] > 0.02) { if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; }
+  pc.bb = i1 < 0 ? { i0: 0, i1: -1, j0: 0, j1: -1 } : { i0, i1, j0, j1 };
+}
+function eachCell(pc, fn) { const G = pc.G, b = pc.bb; for (let j = b.j0; j <= b.j1; j++) for (let i = b.i0; i <= b.i1; i++) { const k = j * G + i; if (pc.m[k] > 0.02) fn(i, j, k); } }
 function lowestPoint(pc) { let best = null; eachCell(pc, (i, j, k) => { if (pc.m[k] < 0.5) return; const [x, y] = toWorld(pc, i, j); if (!best || y > best[1]) best = [x, y]; }); return best; }
 function area(pc) { let a = 0; for (let k = 0; k < pc.m.length; k++) a += pc.m[k]; return a * CELL * CELL; }
 // top surface of a piece per screen column, cached until it moves or changes shape
@@ -483,7 +491,7 @@ function columns(pc) {
   });
   pc.cols = cols; pc.colsKey = key; return cols;
 }
-function changed(pc) { pc.dirty = true; pc.ver = (pc.ver || 0) + 1; }
+function changed(pc) { pc.dirty = true; pc.ver = (pc.ver || 0) + 1; computeBB(pc); }
 function groupOf(pc) { return pieces.filter(p => p.group === pc.group); }
 
 /* ===================== State ===================== */
@@ -498,7 +506,7 @@ const hm = { x: 330, y: 300, vx: 0, vy: 0, held: false, fx: 0, fy: 0, cool: 0, i
 const saw = { x: 300, y: 260, vx: 0, held: false, id: null, offX: 0, offY: 0, lastX: 0, rub: 0 };
 let parts = [], floats = [];
 const HAMMERS = {
-  hammer: { name: 'Hammer', face: 30, power: 1.0, head: 1.15 },
+  hammer: { name: 'Hammer', face: 44, power: 1.0, head: 1.5 },
   ball:   { name: 'Ball-peen', face: 14, power: 1.35, head: 0.9 },
 };
 
@@ -514,8 +522,8 @@ function spawn(kind) {
   if (state.stock[kind] <= 0) { say('None left for this job', LW / 2, FIRE.y + FIRE.h + 44); return; }
   state.stock[kind]--;
   let pc;
-  if (kind === 'ingot') { pc = makePiece('metal', 46, 58, 262, FIRE.y + 34, 160); pc.T = 0.05; say('Iron bar: heat it in the fire', LW / 2, FIRE.y + FIRE.h + 44); }
-  else { pc = makePiece('wood', 150, 12, 290, FIRE.y - 40, 90); pc.ang = 0; say('Ash branch: saw a grip to length', LW / 2, FIRE.y + FIRE.h + 44); }
+  if (kind === 'ingot') { pc = makePiece('metal', 46, 58, 262, FIRE.y + 34, Math.ceil(320 / CELL)); pc.T = 0.05; say('Iron bar: heat it in the fire', LW / 2, FIRE.y + FIRE.h + 44); }
+  else { pc = makePiece('wood', 150, 14, 290, FIRE.y - 40, Math.ceil(190 / CELL)); pc.ang = 0; say('Ash branch: saw a grip to length', LW / 2, FIRE.y + FIRE.h + 44); }
   state.selected = pc;
   sfx.clink(); syncTray();
 }
@@ -564,145 +572,82 @@ function strike(pc, e) {
   const pl = smooth(C.workTemp, 0.85, pc.T);
   state.strikes++;
   if (pl <= 0.01) { sfx.hit(0, 0.7, false); spawnSparks(x, faceY, 5, false); state.shake = 2; say('Too cold. Heat it in the fire', x, faceY - 30, '#bcd6ff'); vibrate(8); return; }
-  const depth = C.hammerPower * e * info.power * pl, half = info.face / 2;
-  const cols = columns(pc), G = pc.G;
-  // crush: metal under the hammer face, from the top surface down by `depth`
-  const zone = []; let removed = 0;
-  eachCell(pc, (i, j, k) => {
-    const [wx, wy] = toWorld(pc, i, j);
-    const dx = Math.abs(wx - x); if (dx > half) return;
-    const top = cols.get(Math.round(wx)); if (top === undefined) return;
-    const f = 1 - 0.6 * (dx / half) ** 2, cut = top + 1 + depth * f;
-    if (wy - CELL / 2 >= cut) return;
-    const frac = clamp((cut - (wy - CELL / 2)) / CELL);
-    const take = pc.m[k] * frac;
-    pc.m[k] -= take; removed += take; zone.push(k);
-  });
-  if (removed <= 0) return;
-  const top0 = cols.get(Math.round(x)) ?? faceY;
-  const back = flowSideways(pc, removed, x, half, top0 + depth, depth);
-  if (back > 0) { const per = back / zone.length; for (const k of zone) pc.m[k] = Math.min(1, pc.m[k] + per); }
-  relax(pc, 4);
-  soften(pc, x, top0 + depth, 46, 0.45);
+  const depth = C.hammerPower * e * info.power * pl;
+  if (!squash(pc, x, depth, info.face * 0.5, info === HAMMERS.ball)) return;
   changed(pc); settle(pc);
   state.hitStop = 0.03 + 0.02 * e; state.shake = 1.5 + C.shake * e;
   sfx.hit(pl, e, false);
   spawnSparks(x, faceY, Math.round(6 + 26 * pl * e), true);
   vibrate(Math.round(8 + 16 * e));
 }
-// crushed metal bulges out of the sides just below the blow, most at the top, tapering down
-function cellAt(pc, wx, wy) { const [fi, fj] = toLocal(pc, wx, wy), i = Math.round(fi), j = Math.round(fj); return i < 1 || j < 1 || i >= pc.G - 1 || j >= pc.G - 1 ? -1 : j * pc.G + i; }
-function flowSideways(pc, amount, hx, half, topY, depth) {
-  const band = Math.max(10, depth * 3.5), rows = [];
-  for (let y = topY + 1; y < Math.min(topY + band, ANVIL_Y - 1); y += CELL) rows.push(y);
-  if (!rows.length) return amount;
-  // share between the two sides by how much metal lies on each side of the blow
-  let wl = 0, wr = 0;
-  for (const y of rows) for (let d = 1; d < 120; d += CELL) { if (massAt(pc, hx - d, y) > 0.5) wl++; if (massAt(pc, hx + d, y) > 0.5) wr++; }
-  if (wl + wr === 0) { wl = wr = 1; }
-  let wsum = 0; const rw = rows.map((_, r) => { const w = 0.25 + (1 - r / rows.length) ** 1.5; wsum += w; return w; });
-  // grow each side one layer at a time (top rows faster), so the bulge stays rounded instead of spiking
-  let leftover = 0;
-  for (const [side, share] of [[-1, wl / (wl + wr)], [1, wr / (wl + wr)]]) {
-    let amt = amount * share;
-    for (let round = 0; round < 40 && amt > 1e-4; round++) {
-      const front = [];
-      rows.forEach((y, r) => {
-        let x = hx, steps = 0;
-        while (steps++ < 140) { const k = cellAt(pc, x, y); if (k < 0) return; if (pc.m[k] < 0.98) break; x += side * CELL * 0.5; }
-        const k = cellAt(pc, x, y); if (k >= 0 && !front.some(f => f[0] === k)) front.push([k, rw[r]]);
-      });
-      if (!front.length) break;
-      const W = front.reduce((t, f) => t + f[1], 0);
-      let used = 0;
-      for (const [k, w] of front) { const g = Math.min(1 - pc.m[k], amt * w / W); pc.m[k] += g; used += g; }
-      amt -= used;
-      if (used < 1e-5) break;
-    }
-    if (amt > 1e-4) leftover += amt;
-  }
-  return leftover;
-}
-// crushed metal flows through the piece to its nearest free edges, preferring sideways (the anvil holds the bottom, the hammer the top)
-const qbuf = new Int32Array(170 * 170), dbuf = new Int16Array(170 * 170);
-function flow(pc, zone, amount, ix, iy, half) {
-  const G = pc.G; let remaining = amount;
-  const blocked = (wx, wy) => wy > ANVIL_Y - 0.5 || (Math.abs(wx - ix) < half + 1 && wy < iy);
-  for (let iter = 0; iter < 8 && remaining > 1e-4; iter++) {
-    dbuf.fill(-1, 0, G * G);
-    let qh = 0, qt = 0;
-    for (const k of zone) { dbuf[k] = 0; qbuf[qt++] = k; }
-    const cand = [];
-    while (qh < qt) {
-      const c = qbuf[qh++], d = dbuf[c], ci = c % G, cj = (c / G) | 0;
-      for (let n = 0; n < 4; n++) {
-        const ni = ci + (n === 0 ? 1 : n === 1 ? -1 : 0), nj = cj + (n === 2 ? 1 : n === 3 ? -1 : 0);
-        if (ni < 1 || nj < 1 || ni >= G - 1 || nj >= G - 1) continue;
-        const k = nj * G + ni; if (dbuf[k] !== -1) continue;
-        dbuf[k] = d + 1;
-        if (pc.m[k] >= 0.98) { if (d + 1 < 40) qbuf[qt++] = k; }
-        else cand.push(k);
-      }
-    }
-    const scored = [];
-    let best = 1e9;
-    for (const k of cand) {
-      const [wx, wy] = toWorld(pc, k % G, (k / G) | 0);
-      if (blocked(wx, wy)) continue;
-      const dxw = wx - ix, dyw = wy - iy, len = Math.hypot(dxw, dyw) + 1e-6;
-      const eff = dbuf[k] * (1 + C.sideways * Math.abs(dyw) / len);
-      scored.push([k, eff]); if (eff < best) best = eff;
-    }
-    if (!scored.length) { // nowhere to go: thicken around the blow instead (keeps the metal)
-      const per = remaining / zone.length; for (const k of zone) pc.m[k] += per; return;
-    }
-    let sumW = 0; const sel = [];
-    for (const [k, eff] of scored) if (eff <= best + 2) { const w = Math.exp(-(eff - best)); sel.push([k, w]); sumW += w; }
-    let given = 0;
-    for (const [k, w] of sel) { const g = Math.min(1 - pc.m[k], remaining * w / sumW); if (g > 0) { pc.m[k] += g; given += g; } }
-    remaining -= given;
-    if (given < 1e-5) break;
-  }
-}
-// hot metal doesn't keep ragged spikes: spiky cells hand their metal to nearby notches (mass is conserved)
-const nbr = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
-function relax(pc, passes) {
-  const G = pc.G, m = pc.m;
-  const count = k => { const i = k % G, j = (k / G) | 0; let n = 0; for (const [a, b] of nbr) { const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii < G && jj < G && m[jj * G + ii] > 0.5) n++; } return n; };
-  for (let pass = 0; pass < passes; pass++) {
-    for (let j = 1; j < G - 1; j++) for (let i = 1; i < G - 1; i++) {
-      const k = j * G + i; if (m[k] <= 0.01) continue;
-      const n = count(k);
-      if (n > 4) continue;
-      // find the emptiest-but-best-supported neighbour to receive it
-      let best = -1, bn = -1;
-      for (const [a, b] of nbr) {
-        const kk = (j + b) * G + (i + a); if (m[kk] >= 0.99) continue;
-        const [wx, wy] = toWorld(pc, i + a, j + b); if (pc.resting && wy > ANVIL_Y - 0.5) continue;
-        const c = count(kk); if (c > bn) { bn = c; best = kk; }
-      }
-      if (best < 0 || bn <= n) continue;
-      const give = Math.min(m[k], 1 - m[best]); m[best] += give; m[k] -= give;
-    }
-  }
-}
-// hot metal flows a little after each blow: a light local blur (mass-conserving) rounds off steps
-function soften(pc, wx, wy, radius, amt) {
-  const G = pc.G, m = pc.m, [ci, cj] = toLocal(pc, wx, wy), r = Math.ceil(radius / CELL);
-  const i0 = Math.max(1, Math.round(ci) - r), i1 = Math.min(G - 2, Math.round(ci) + r), j0 = Math.max(1, Math.round(cj) - r), j1 = Math.min(G - 2, Math.round(cj) + r);
-  const w = i1 - i0 + 1, tmp = new Float32Array(w * (j1 - j0 + 1));
+/* A blow squashes the metal under the hammer straight down toward the anvil and stretches it
+   sideways by exactly the same amount, so area is conserved and nothing can break off.
+   Columns near the blow are compressed by a factor s(x) (smallest under the hammer, 1 far away);
+   each column's width grows by 1/s(x), which pushes the rest of the piece outward on both sides. */
+function squash(pc, hx, depth, half, round) {
+  const cols = columns(pc), yb = ANVIL_Y;
+  // tallest column under the face: the face presses everything under it down to one level
+  let Htop = 0;
+  for (let x = Math.floor(hx - half); x <= Math.ceil(hx + half); x++) { const t = cols.get(x); if (t !== undefined) Htop = Math.max(Htop, yb - t); }
+  if (Htop < 3) return false;
+  const Hf = Math.max(Htop * 0.55, Htop - depth, 3);
+  const faceH = x => round ? Hf + (x - hx) ** 2 / 14 : Hf;          // the ball-peen face is rounded
+  const sRaw = x => {
+    const d = Math.abs(x - hx); if (d > half + 3) return 1;
+    const t = cols.get(Math.round(x)); if (t === undefined) return 1;
+    const H = yb - t; if (H <= 0) return 1;
+    let s = Math.min(1, faceH(x) / H);
+    if (d > half) s = lerp(s, 1, (d - half) / 3);                     // soft edge of the face
+    return Math.max(0.35, s);
+  };
+  const sOf = sRaw;
+  // world-x extent of the piece, with room to grow
+  let minX = 1e9, maxX = -1e9;
+  eachCell(pc, (i, j) => { const [x] = toWorld(pc, i, j); if (x < minX) minX = x; if (x > maxX) maxX = x; });
+  const x0 = Math.min(minX, hx) - 60, x1 = Math.max(maxX, hx) + 60, dx = 0.25, n = Math.ceil((x1 - x0) / dx) + 1;
+  const xs = new Float32Array(n), Xs = new Float32Array(n), ih = Math.round((hx - x0) / dx);
+  for (let q = 0; q < n; q++) xs[q] = x0 + q * dx;
+  Xs[ih] = xs[ih];
+  for (let q = ih + 1; q < n; q++) Xs[q] = Xs[q - 1] + dx / sOf((xs[q] + xs[q - 1]) / 2);
+  for (let q = ih - 1; q >= 0; q--) Xs[q] = Xs[q + 1] - dx / sOf((xs[q] + xs[q + 1]) / 2);
+  const inv = X => {   // new world x -> where that metal came from
+    if (X <= Xs[0]) return xs[0] + (X - Xs[0]); if (X >= Xs[n - 1]) return xs[n - 1] + (X - Xs[n - 1]);
+    let lo = 0, hi = n - 1; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (Xs[mid] <= X) lo = mid; else hi = mid; }
+    return xs[lo] + (X - Xs[lo]) / (Xs[hi] - Xs[lo]) * dx;
+  };
+  const G = pc.G, old = pc.m, og = pc.ground, nm = new Float32Array(G * G), ng = new Uint8Array(G * G);
+  const sample = (fi, fj) => {
+    const i = Math.floor(fi), j = Math.floor(fj); if (i < 0 || j < 0 || i >= G - 1 || j >= G - 1) return 0;
+    const fx = fi - i, fy = fj - j, k = j * G + i;
+    return old[k] * (1 - fx) * (1 - fy) + old[k + 1] * fx * (1 - fy) + old[k + G] * (1 - fx) * fy + old[k + G + 1] * fx * fy;
+  };
+  // only the area the piece can reach after growing needs resampling
+  const b = pc.bb, grow = Math.ceil((Xs[n - 1] - xs[n - 1] - (Xs[0] - xs[0])) / CELL) + 4;
+  const i0 = Math.max(0, b.i0 - grow), i1 = Math.min(G - 1, b.i1 + grow), j0 = Math.max(0, b.j0 - grow), j1 = Math.min(G - 1, b.j1 + grow);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    let sum = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) sum += m[(j + b) * G + i + a];
-    tmp[(j - j0) * w + i - i0] = sum / 9;
+    const [X, Y] = toWorld(pc, i, j);
+    const x = inv(X), sx = sOf(x);
+    const y = Y >= yb ? Y : yb - (yb - Y) / sx;
+    const [fi, fj] = toLocal(pc, x, y);
+    let v = sample(fi, fj);
+    if (v < 0.01) continue;
+    v = clamp((v - 0.5) * 1.6 + 0.5);   // keep the edge crisp after resampling
+    const k = j * G + i; nm[k] = v;
+    const oi = Math.round(fi), oj = Math.round(fj); if (oi >= 0 && oj >= 0 && oi < G && oj < G) ng[k] = og[oj * G + oi];
   }
+  // resampling blurs a little at the edge: top the edge cells back up so the blow keeps exactly the metal it had
   let before = 0, after = 0;
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    const k = j * G + i;
-    if (pc.resting) { const [, y] = toWorld(pc, i, j); if (y > ANVIL_Y - 0.5) continue; }
-    before += m[k]; m[k] = lerp(m[k], tmp[(j - j0) * w + i - i0], amt); after += m[k];
+  for (let k = 0; k < old.length; k++) before += old[k];
+  for (let k = 0; k < nm.length; k++) after += nm[k];
+  for (let pass = 0; pass < 4 && after > 0 && Math.abs(before - after) > 0.5; pass++) {
+    let partial = 0; for (let k = 0; k < nm.length; k++) if (nm[k] > 0.02 && nm[k] < 1) partial += nm[k];
+    if (partial <= 0) break;
+    const f = 1 + (before - after) / partial;
+    after = 0;
+    for (let k = 0; k < nm.length; k++) { if (nm[k] > 0.02 && nm[k] < 1) nm[k] = clamp(nm[k] * f); after += nm[k]; }
   }
-  // tiny drift from the region border: scale back so no metal is made or lost
-  if (after > 0) { const f = before / after; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (pc.resting && toWorld(pc, i, j)[1] > ANVIL_Y - 0.5) continue; m[j * G + i] *= f; } }
+  pc.m = nm; pc.ground = ng;
+  return true;
 }
 // keep a piece that is standing on the anvil sitting on it after its shape changes
 function settle(pc) {
@@ -1039,10 +984,15 @@ function update(dt) {
     if (pc.kind !== 'metal') continue;
     const [cx, cy] = groupCenter(pc);
     const inFire = cx > FIRE.x && cx < FIRE.x + FIRE.w && cy > FIRE.y - 20 && cy < FIRE.y + FIRE.h + 10;
+    const onB = cx > BOARD.x && cx < BOARD.x + BOARD.w && cy > BOARD.y && cy < BOARD.y + BOARD.h;
     if (inFire) pc.T += (1 - pc.T) * C.heatRate * dt;
+    else if (onB) {   // checking the fit against the drawing lets it cool: reheat before forging again
+      if (pc.lit) { pc.lit = false; say('It cools while you check it. Reheat it in the fire', LW / 2, FIRE.y + FIRE.h + 44, '#bcd6ff'); }
+      pc.T = Math.max(0, pc.T - C.boardCool * dt);
+    }
     else if (!(C.stayHot && pc.lit)) pc.T = Math.max(0, pc.T - C.coolRate * (0.4 + pc.T) * dt);
     if (C.stayHot && pc.T >= 0.8 && !pc.lit) { pc.lit = true; say('Glowing. It will stay hot while you work', LW / 2, FIRE.y + FIRE.h + 44, '#ffd08a'); }
-    if (Math.abs(pc.T - pc.lastT) > 0.01) pc.dirty = true;
+
   }
   updateHammer(dt);
   const ground = updateGrind(dt);
@@ -1138,7 +1088,7 @@ function drawStation() {
 }
 const PU = 2;   // render upsampling per cell
 function renderPiece(pc) {
-  if (!pc.dirty && Math.abs(pc.T - pc.lastT) < 0.01) return;
+  if (!pc.dirty && Math.abs(pc.T - pc.lastT) < 0.03) return;
   pc.dirty = false; pc.lastT = pc.T;
   const G = pc.G, W = G * PU, c2 = pc.cv.getContext('2d'), img = c2.createImageData(W, W), px = new Uint32Array(img.data.buffer);
   const m = pc.m, hot = pc.kind === 'metal' ? heatGlow(pc.T) : null;
