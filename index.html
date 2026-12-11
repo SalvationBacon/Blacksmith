@@ -387,7 +387,8 @@ const CONFIG = {
   liftSpring:    150,   // how fast the hammer rises with your finger (lower = heavier)
   dropSpring:    330,   // how hard it follows you down
   hammerDamping: 19,
-  bendPower:     0.11,  // radians a full swing bends metal hanging past the anvil edge
+  bendPower:     0.11,
+  hammerMarks:   false, // draw small dents where the hammer lands  // radians a full swing bends metal hanging past the anvil edge
   dragWidth:     14,    // px beside the hammer face that get dragged down with a blow (softer, more clay-like edges)
   // Grindstone and saw
   grindRate:     1.6,   // how fast the stone eats metal where it touches
@@ -1393,7 +1394,7 @@ function drawMetal(pc) {
   ctx.save(); ctx.translate(-1.2, -1.2); smoothPath(w); ctx.strokeStyle = hot[3] > 0.3 ? 'rgba(255,245,210,0.22)' : 'rgba(255,255,255,0.16)'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
   // hammer dimples
   const c0 = Math.cos(pc.ang), s0 = Math.sin(pc.ang);
-  for (const [lx, ly, r] of pc.marks) {
+  if (C.hammerMarks) for (const [lx, ly, r] of pc.marks) {
     const mx = pc.x + lx * c0 - ly * s0, my = pc.y + lx * s0 + ly * c0;
     ctx.strokeStyle = hot[3] > 0.3 ? 'rgba(255,250,225,0.28)' : 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.ellipse(mx, my, r * 1.4, r, 0, Math.PI * 0.9, Math.PI * 1.7); ctx.stroke();
