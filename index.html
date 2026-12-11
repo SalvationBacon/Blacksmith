@@ -104,6 +104,7 @@
       <li><b>Move</b> pieces by dragging them. <b>Turn</b> a piece with the ↻ knob above it, or twist with two fingers.</li>
       <li><b>Heat</b> the iron by holding it in front of the fire until it glows. It stays hot while you work, but cools when you lay it on the board to check it, so reheat it after.</li>
       <li><b>Forge:</b> stand the hot bar on the anvil, grab the hammer and swing it down. Everything under the hammer face presses down flat and the metal spreads out sideways. Faster swings move more. Work along the top to draw it out, and turn the piece to work corners and edges.</li>
+      <li><b>Bend</b> by letting part of the bar hang past the edge of the anvil and striking the overhang. Bend a little, slide it along, bend again to make a curve.</li>
       <li><b>Check</b> by laying the piece on the board. Accuracy shows at the top.</li>
       <li><b>Saw</b> the branch to length: rest the blade on it and drag back and forth.</li>
       <li><b>Grind</b> the edge by pressing the blade against the stone.</li>
@@ -382,6 +383,7 @@ const CONFIG = {
   liftSpring:    150,   // how fast the hammer rises with your finger (lower = heavier)
   dropSpring:    330,   // how hard it follows you down
   hammerDamping: 19,
+  bendPower:     0.16,  // radians a full swing bends metal hanging past the anvil edge
   dragWidth:     14,    // px beside the hammer face that get dragged down with a blow (softer, more clay-like edges)
   // Grindstone and saw
   grindRate:     1.6,   // how fast the stone eats metal where it touches
@@ -572,8 +574,12 @@ function smoothNear(pts, wx, radius, passes, lam) {
 }
 function samplePts(p) {
   if (p.poly) return worldPts(p);
-  const out = []; eachCell(p, (i, j, k) => { if (p.m[k] >= 0.5) out.push(toWorld(p, i, j)); }); return out;
+  const key = `${p.x},${p.y},${p.ang},${p.ver || 0}`;
+  if (p.spKey === key) return p.sp;
+  const out = []; eachCell(p, (i, j, k) => { if (p.m[k] >= 0.5) out.push(toWorld(p, i, j)); });
+  p.sp = out; p.spKey = key; return out;
 }
+function worldBox(p) { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of samplePts(p)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return { x0: x0 - 2, x1: x1 + 2, y0: y0 - 2, y1: y1 + 2 }; }
 
 /* ===================== State ===================== */
 const state = {
@@ -654,12 +660,39 @@ function strike(pc, e) {
   state.strikes++;
   if (pl <= 0.01) { sfx.hit(0, 0.7, false); spawnSparks(x, faceY, 5, false); state.shake = 2; say('Too cold. Heat it in the fire', x, faceY - 30, '#bcd6ff'); vibrate(8); return; }
   const depth = C.hammerPower * e * info.power * pl;
+  // past the edge of the face nothing holds the metal up: the blow bends the overhang down around the edge
+  if (pc.poly && pc.resting && (x > ANVIL_R + 1 || x < ANVIL_L - 1)) {
+    if (!bendPoly(pc, x, C.bendPower * e * info.power * pl)) return;
+    changed(pc); settle(pc);
+    state.hitStop = 0.03 + 0.02 * e; state.shake = 1 + C.shake * e * 0.7;
+    sfx.hit(pl, e * 0.8, false); spawnSparks(x, faceY, Math.round(4 + 14 * pl * e), true); vibrate(Math.round(8 + 12 * e));
+    return;
+  }
   if (!(pc.poly ? squashPoly(pc, x, depth, info.face * 0.5, info === HAMMERS.ball) : squash(pc, x, depth, info.face * 0.5, info === HAMMERS.ball))) return;
   changed(pc); settle(pc);
   state.hitStop = 0.03 + 0.02 * e; state.shake = 1.5 + C.shake * e;
   sfx.hit(pl, e, false);
   spawnSparks(x, faceY, Math.round(6 + 26 * pl * e), true);
   vibrate(Math.round(8 + 16 * e));
+}
+// bend: points past the anvil edge turn down about the edge; a short blend keeps the bend smooth
+function bendPoly(pc, hx, angle) {
+  const right = hx > ANVIL_R, ex = right ? ANVIL_R : ANVIL_L, ey = ANVIL_Y, zone = 7;
+  const w = worldPts(pc);
+  // the farther out you strike, the more leverage
+  const reach = Math.abs(hx - ex), th = angle * clamp(reach / 30, 0.25, 1.4) * (right ? 1 : -1);
+  if (Math.abs(th) < 1e-3) return false;
+  const out = w.map(([x, y]) => {
+    const d = right ? x - ex : ex - x;
+    if (d <= 0) return [x, y];
+    const t = smooth(0, zone, d), a = th * t, c = Math.cos(a), s = Math.sin(a);
+    const dx = x - ex, dy = y - ey;
+    return [ex + dx * c - dy * s, ey + dx * s + dy * c];
+  });
+  smoothNear(out, ex, 18, 2, 0.3);
+  setFromWorld(pc, out);
+  pc.poly = remesh(pc.poly, pc.gflag);
+  return true;
 }
 // the same squash, applied straight to the outline's points: no grid, so no stepping or loose bits
 function squashPoly(pc, hx, depth, half, round) {
@@ -764,16 +797,23 @@ function squash(pc, hx, depth, half, round) {
   return true;
 }
 // keep a piece that is standing on the anvil sitting on it after its shape changes
+// the lowest point of the group that lies over the anvil face (parts hanging past the edge don't count)
+function lowestOverFace(pc) {
+  let best = null;
+  for (const p of groupOf(pc)) for (const q of samplePts(p)) if (q[0] >= ANVIL_L - 2 && q[0] <= ANVIL_R + 2 && (!best || q[1] > best[1])) best = q;
+  return best;
+}
 function settle(pc) {
   if (!pc.resting) return;
-  const lp = lowestPoint(pc); if (!lp) return;
+  const lp = lowestOverFace(pc); if (!lp) { for (const p of groupOf(pc)) p.resting = false; return; }
   const dy = ANVIL_Y - lp[1];
   for (const p of groupOf(pc)) p.y += dy;
 }
 function tryRest(pc) {
-  const lp = lowestPoint(pc);
-  const onAnvil = state.tool !== 'grind' && lp && lp[0] >= ANVIL_L - 4 && lp[0] <= ANVIL_R + 4 && lp[1] > ANVIL_Y - 46 && lp[1] < ANVIL_Y + 30;
-  for (const p of groupOf(pc)) p.resting = !!onAnvil;
+  const lp = state.tool !== 'grind' ? lowestOverFace(pc) : null;
+  // forgiving: anywhere from a hand's width above the face to overlapping the anvil body
+  const onAnvil = !!lp && lp[1] > ANVIL_Y - 90 && lp[1] < ANVIL_Y + 60;
+  for (const p of groupOf(pc)) p.resting = onAnvil;
   if (onAnvil) { settle(pc); sfx.hit(0.2, 0.25, true); }
 }
 
@@ -893,12 +933,13 @@ function placeRivet(px, py) {
 function rivetWorld(r) { const pc = r.pc; return toWorld(pc, r.loc[0], r.loc[1]); }
 
 /* ===================== Accuracy against the chalk drawing ===================== */
-function accuracy() {
+function accuracy(step = 2) {
   let inter = 0, uni = 0, bladeMetal = 0, bladeAll = 0, gripWood = 0, gripAll = 0;
-  const step = 2;
+  // only test pieces whose box actually covers the point
+  const cand = pieces.map(pc => ({ pc, b: worldBox(pc) })).filter(({ b }) => b.x1 > BOARD.x && b.x0 < BOARD.x + BOARD.w && b.y1 > BOARD.y && b.y0 < BOARD.y + BOARD.h);
   for (let y = BOARD.y; y < BOARD.y + BOARD.h; y += step) for (let x = BOARD.x; x < BOARD.x + BOARD.w; x += step) {
     let metal = false, wood = false;
-    for (const pc of pieces) if (massAt(pc, x, y) > 0.5) { if (pc.kind === 'metal') metal = true; else wood = true; }
+    for (const { pc, b } of cand) { if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue; if (massAt(pc, x, y) > 0.5) { if (pc.kind === 'metal') metal = true; else wood = true; } }
     const b = inBlade(x, y), g = inGrip(x, y), covered = metal || wood, tgt = b || g;
     if (covered && tgt) inter++;
     if (covered || tgt) uni++;
@@ -1131,12 +1172,16 @@ function update(dt) {
     : metal && metal.T < C.workTemp && !metal.resting ? 'Hold the bar in front of the fire until it glows'
     : metal && metal.T >= C.workTemp && !metal.resting && state.strikes < 3 ? 'Stand it on the anvil, then swing the hammer down onto it'
     : metal && metal.resting && metal.T < C.workTemp ? 'It has cooled. Back to the fire'
-    : (state.tool === 'hammer' || state.tool === 'ball') ? 'Strike the top edge: it squashes and spreads sideways. Turn it with the ↻ knob'
+    : (state.tool === 'hammer' || state.tool === 'ball') ? 'Strike to flatten and spread. Strike past the anvil edge to bend it'
     : state.tool === 'saw' ? 'Rest the blade on the wood and saw back and forth'
     : state.tool === 'grind' ? 'Press the blade edge against the stone'
     : state.tool === 'rivet' ? 'Overlap the grip and the blade, then tap to rivet' : '';
-  const acc = pieces.some(onBoard) ? accuracy().acc : null;
-  document.getElementById('accVal').textContent = acc === null ? '—' : Math.round(acc * 100) + '%';
+  state.accTimer = (state.accTimer || 0) - dt;
+  if (state.accTimer <= 0) {
+    state.accTimer = 0.3;
+    const acc = pieces.some(onBoard) ? accuracy(3).acc : null;   // a quick, coarser reading while you work
+    document.getElementById('accVal').textContent = acc === null ? '—' : Math.round(acc * 100) + '%';
+  }
 }
 
 /* ===================== Drawing ===================== */
