@@ -382,7 +382,7 @@ const CONFIG = {
   liftSpring:    150,   // how fast the hammer rises with your finger (lower = heavier)
   dropSpring:    330,   // how hard it follows you down
   hammerDamping: 19,
-  sideways:      1.6,   // how strongly crushed metal flows sideways rather than up or down
+  dragWidth:     14,    // px beside the hammer face that get dragged down with a blow (softer, more clay-like edges)
   // Grindstone and saw
   grindRate:     1.6,   // how fast the stone eats metal where it touches
   sawRate:       0.010, // how deep each px of sawing goes (fraction of the piece)
@@ -466,6 +466,7 @@ function toLocal(pc, px, py) {
   return [(dx * c + dy * s) / CELL + pc.G / 2 - 0.5, (-dx * s + dy * c) / CELL + pc.G / 2 - 0.5];
 }
 function massAt(pc, px, py) {
+  if (pc.poly) return insidePts(worldPts(pc), px, py) ? 1 : 0;
   const [fi, fj] = toLocal(pc, px, py), i = Math.round(fi), j = Math.round(fj);
   if (i < 0 || j < 0 || i >= pc.G || j >= pc.G) return 0;
   return pc.m[j * pc.G + i];
@@ -477,13 +478,24 @@ function computeBB(pc) {
   pc.bb = i1 < 0 ? { i0: 0, i1: -1, j0: 0, j1: -1 } : { i0, i1, j0, j1 };
 }
 function eachCell(pc, fn) { const G = pc.G, b = pc.bb; for (let j = b.j0; j <= b.j1; j++) for (let i = b.i0; i <= b.i1; i++) { const k = j * G + i; if (pc.m[k] > 0.02) fn(i, j, k); } }
-function lowestPoint(pc) { let best = null; eachCell(pc, (i, j, k) => { if (pc.m[k] < 0.5) return; const [x, y] = toWorld(pc, i, j); if (!best || y > best[1]) best = [x, y]; }); return best; }
-function area(pc) { let a = 0; for (let k = 0; k < pc.m.length; k++) a += pc.m[k]; return a * CELL * CELL; }
+function lowestPoint(pc) { if (pc.poly) { let b = null; for (const q of worldPts(pc)) if (!b || q[1] > b[1]) b = q; return b; } let best = null; eachCell(pc, (i, j, k) => { if (pc.m[k] < 0.5) return; const [x, y] = toWorld(pc, i, j); if (!best || y > best[1]) best = [x, y]; }); return best; }
+function area(pc) { if (pc.poly) return polyArea(pc.poly); let a = 0; for (let k = 0; k < pc.m.length; k++) a += pc.m[k]; return a * CELL * CELL; }
 // top surface of a piece per screen column, cached until it moves or changes shape
 function columns(pc) {
   const key = `${pc.x.toFixed(2)},${pc.y.toFixed(2)},${pc.ang.toFixed(4)},${pc.ver || 0}`;
   if (pc.colsKey === key) return pc.cols;
   const cols = new Map();
+  if (pc.poly) {
+    // top surface of the outline per screen column
+    const w = worldPts(pc);
+    for (let i = 0; i < w.length; i++) {
+      const [x0, y0] = w[i], [x1, y1] = w[(i + 1) % w.length];
+      const lo = Math.ceil(Math.min(x0, x1)), hi = Math.floor(Math.max(x0, x1));
+      for (let x = lo; x <= hi; x++) { const t = x1 === x0 ? 0 : (x - x0) / (x1 - x0), y = lerp(y0, y1, t); const v = cols.get(x); if (v === undefined || y < v) cols.set(x, y); }
+      for (const [x, y] of [[x0, y0]]) { const xx = Math.round(x), v = cols.get(xx); if (v === undefined || y < v) cols.set(xx, y); }
+    }
+    pc.cols = cols; pc.colsKey = key; return cols;
+  }
   eachCell(pc, (i, j, k) => {
     if (pc.m[k] < 0.5) return;
     const [x, y] = toWorld(pc, i, j);
@@ -491,8 +503,77 @@ function columns(pc) {
   });
   pc.cols = cols; pc.colsKey = key; return cols;
 }
-function changed(pc) { pc.dirty = true; pc.ver = (pc.ver || 0) + 1; computeBB(pc); }
+function changed(pc) { pc.dirty = true; pc.ver = (pc.ver || 0) + 1; if (!pc.poly) computeBB(pc); }
 function groupOf(pc) { return pieces.filter(p => p.group === pc.group); }
+
+/* Metal is a smooth outline of many points (a polygon in the piece's own frame), so it bends
+   and spreads like clay instead of moving squares around. */
+function makeMetal(wPx, hPx, x, y) {
+  const pc = { id: nextId++, kind: 'metal', poly: [], gflag: [], x, y, ang: 0, T: 0.05, group: 0, resting: false, ver: 0, cut: null, cols: null, colsKey: '', wkey: '', wpts: null };
+  pc.group = pc.id;
+  const r = 3, hw = wPx / 2, hh = hPx / 2;
+  // rounded rectangle, clockwise on screen
+  const corners = [[hw - r, -hh + r, -Math.PI / 2], [hw - r, hh - r, 0], [-hw + r, hh - r, Math.PI / 2], [-hw + r, -hh + r, Math.PI]];
+  for (const [cx, cy, a0] of corners) for (let t = 0; t <= 4; t++) { const a = a0 + t / 4 * Math.PI / 2; pc.poly.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
+  pc.poly = remesh(pc.poly); pc.gflag = pc.poly.map(() => 0);
+  pieces.push(pc);
+  return pc;
+}
+function worldPts(pc) {
+  const key = `${pc.x},${pc.y},${pc.ang},${pc.ver}`;
+  if (pc.wkey === key) return pc.wpts;
+  const c = Math.cos(pc.ang), s = Math.sin(pc.ang);
+  pc.wpts = pc.poly.map(([lx, ly]) => [pc.x + lx * c - ly * s, pc.y + lx * s + ly * c]); pc.wkey = key;
+  return pc.wpts;
+}
+function setFromWorld(pc, pts) {
+  const c = Math.cos(pc.ang), s = Math.sin(pc.ang);
+  pc.poly = pts.map(([x, y]) => { const dx = x - pc.x, dy = y - pc.y; return [dx * c + dy * s, -dx * s + dy * c]; });
+}
+function insidePts(pts, x, y) {
+  let ins = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, yi] = pts[i], [xj, yj] = pts[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins;
+  }
+  return ins;
+}
+function polyArea(pts) { let a = 0; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1]; return Math.abs(a) / 2; }
+function centroid(pts) { let x = 0, y = 0; for (const p of pts) { x += p[0]; y += p[1]; } return [x / pts.length, y / pts.length]; }
+// keep the outline evenly spaced: split long edges, drop crowded points (carrying the ground marks)
+function remesh(poly, flags) {
+  const maxL = 2.2, minL = 0.9, out = [], of = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], fa = flags ? flags[i] : 0, fb = flags ? flags[(i + 1) % poly.length] : 0;
+    out.push(a); of.push(fa);
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (L > maxL) { const k = Math.ceil(L / maxL); for (let t = 1; t < k; t++) { out.push([lerp(a[0], b[0], t / k), lerp(a[1], b[1], t / k)]); of.push(fa && fb ? 1 : 0); } }
+  }
+  const res = [out[0]], rf = [of[0]];
+  for (let i = 1; i < out.length; i++) { const l = res[res.length - 1]; if (Math.hypot(out[i][0] - l[0], out[i][1] - l[1]) >= minL) { res.push(out[i]); rf.push(of[i]); } else rf[rf.length - 1] = rf[rf.length - 1] || of[i]; }
+  if (flags) { flags.length = 0; flags.push(...rf); }
+  return res;
+}
+// hot metal relaxes: a gentle smoothing of the outline near a blow, then a tiny rescale so area is kept
+function smoothNear(pts, wx, radius, passes, lam) {
+  const a0 = polyArea(pts);
+  for (let p = 0; p < passes; p++) {
+    const n = pts.length, prev = pts.map(q => q.slice());
+    for (let i = 0; i < n; i++) {
+      const d = Math.abs(prev[i][0] - wx); if (d > radius) continue;
+      const a = prev[(i - 1 + n) % n], b = prev[(i + 1) % n], w = lam * (1 - d / radius);
+      if (prev[i][1] >= ANVIL_Y - 0.3) continue;           // the anvil holds the bottom flat
+      pts[i][0] += w * ((a[0] + b[0]) / 2 - prev[i][0]);
+      pts[i][1] += w * ((a[1] + b[1]) / 2 - prev[i][1]);
+    }
+  }
+  const a1 = polyArea(pts);
+  if (a1 > 0) { const [cx] = centroid(pts), f = a0 / a1; for (const q of pts) q[0] = cx + (q[0] - cx) * f; }
+}
+function samplePts(p) {
+  if (p.poly) return worldPts(p);
+  const out = []; eachCell(p, (i, j, k) => { if (p.m[k] >= 0.5) out.push(toWorld(p, i, j)); }); return out;
+}
 
 /* ===================== State ===================== */
 const state = {
@@ -522,7 +603,7 @@ function spawn(kind) {
   if (state.stock[kind] <= 0) { say('None left for this job', LW / 2, FIRE.y + FIRE.h + 44); return; }
   state.stock[kind]--;
   let pc;
-  if (kind === 'ingot') { pc = makePiece('metal', 46, 58, 262, FIRE.y + 34, Math.ceil(320 / CELL)); pc.T = 0.05; say('Iron bar: heat it in the fire', LW / 2, FIRE.y + FIRE.h + 44); }
+  if (kind === 'ingot') { pc = makeMetal(46, 58, 262, FIRE.y + 34); pc.T = 0.05; say('Iron bar: heat it in the fire', LW / 2, FIRE.y + FIRE.h + 44); }
   else { pc = makePiece('wood', 150, 14, 290, FIRE.y - 40, Math.ceil(190 / CELL)); pc.ang = 0; say('Ash branch: saw a grip to length', LW / 2, FIRE.y + FIRE.h + 44); }
   state.selected = pc;
   sfx.clink(); syncTray();
@@ -573,12 +654,45 @@ function strike(pc, e) {
   state.strikes++;
   if (pl <= 0.01) { sfx.hit(0, 0.7, false); spawnSparks(x, faceY, 5, false); state.shake = 2; say('Too cold. Heat it in the fire', x, faceY - 30, '#bcd6ff'); vibrate(8); return; }
   const depth = C.hammerPower * e * info.power * pl;
-  if (!squash(pc, x, depth, info.face * 0.5, info === HAMMERS.ball)) return;
+  if (!(pc.poly ? squashPoly(pc, x, depth, info.face * 0.5, info === HAMMERS.ball) : squash(pc, x, depth, info.face * 0.5, info === HAMMERS.ball))) return;
   changed(pc); settle(pc);
   state.hitStop = 0.03 + 0.02 * e; state.shake = 1.5 + C.shake * e;
   sfx.hit(pl, e, false);
   spawnSparks(x, faceY, Math.round(6 + 26 * pl * e), true);
   vibrate(Math.round(8 + 16 * e));
+}
+// the same squash, applied straight to the outline's points: no grid, so no stepping or loose bits
+function squashPoly(pc, hx, depth, half, round) {
+  const cols = columns(pc), yb = ANVIL_Y;
+  let Htop = 0;
+  for (let x = Math.floor(hx - half); x <= Math.ceil(hx + half); x++) { const t = cols.get(x); if (t !== undefined) Htop = Math.max(Htop, yb - t); }
+  if (Htop < 3) return false;
+  const Hf = Math.max(Htop * 0.55, Htop - depth, 3);
+  const faceH = x => round ? Hf + (x - hx) ** 2 / 14 : Hf;
+  const topAt = x => { let t = cols.get(Math.round(x)); if (t === undefined) t = cols.get(Math.floor(x)); if (t === undefined) t = cols.get(Math.ceil(x)); return t; };
+  const sOf = x => {
+    const d = Math.abs(x - hx), drag = C.dragWidth; if (d > half + drag) return 1;
+    const t = topAt(x); if (t === undefined) return 1;
+    const H = yb - t; if (H <= 0) return 1;
+    // under the face: pressed to the face level. Just beside it: hot metal is dragged down part of the way
+    const sFace = Math.min(1, faceH(x) / H);
+    const s = d <= half ? sFace : lerp(Math.min(1, (faceH(hx) + (H - faceH(hx)) * 0.55) / H), 1, smooth(0, 1, (d - half) / drag));
+    return Math.max(0.35, Math.min(1, s));
+  };
+  const w = worldPts(pc);
+  let minX = 1e9, maxX = -1e9; for (const q of w) { minX = Math.min(minX, q[0]); maxX = Math.max(maxX, q[0]); }
+  const x0 = Math.min(minX, hx) - 10, x1 = Math.max(maxX, hx) + 10, dx = 0.25, n = Math.ceil((x1 - x0) / dx) + 1;
+  const Xs = new Float32Array(n), ih = clamp(Math.round((hx - x0) / dx), 0, n - 1);
+  Xs[ih] = x0 + ih * dx;
+  for (let q = ih + 1; q < n; q++) Xs[q] = Xs[q - 1] + dx / sOf(x0 + (q - 0.5) * dx);
+  for (let q = ih - 1; q >= 0; q--) Xs[q] = Xs[q + 1] - dx / sOf(x0 + (q + 0.5) * dx);
+  const fwd = x => { const f = (x - x0) / dx, q = Math.floor(f); if (q < 0) return Xs[0] + (x - x0); if (q >= n - 1) return Xs[n - 1] + (x - (x0 + (n - 1) * dx)); return lerp(Xs[q], Xs[q + 1], f - q); };
+  const out = w.map(([x, y]) => [fwd(x), y >= yb - 0.01 ? y : yb - (yb - y) * sOf(x)]);
+  smoothNear(out, fwd(hx), half + 16, 2, 0.35);
+  setFromWorld(pc, out);
+  pc.poly = remesh(pc.poly, pc.gflag);
+  changed(pc);
+  return true;
 }
 /* A blow squashes the metal under the hammer straight down toward the anvil and stretches it
    sideways by exactly the same amount, so area is conserved and nothing can break off.
@@ -673,7 +787,7 @@ function updateGrind(dt) {
     if (done.has(pc.group)) continue;
     // a piece can't pass into the stone: push its group back out to the surface
     let pen = 0;
-    for (const p of groupOf(pc)) eachCell(p, (i, j, k) => { if (p.m[k] < 0.5) return; const [wx, wy] = toWorld(p, i, j); pen = Math.max(pen, WHEEL.r - Math.hypot(wx - WHEEL.x, wy - WHEEL.y)); });
+    for (const p of groupOf(pc)) for (const [wx, wy] of samplePts(p)) pen = Math.max(pen, WHEEL.r - Math.hypot(wx - WHEEL.x, wy - WHEEL.y));
     if (pen > BAND) {
       const [cx, cy] = groupCenter(pc); let nx = cx - WHEEL.x, ny = cy - WHEEL.y; const L = Math.hypot(nx, ny) || 1;
       for (const p of groupOf(pc)) { p.x += nx / L * (pen - BAND); p.y += ny / L * (pen - BAND); }
@@ -682,6 +796,18 @@ function updateGrind(dt) {
   }
   for (const pc of pieces) {
     let any = false;
+    if (pc.poly) {
+      const w = worldPts(pc).map(q => q.slice()); const lim = WHEEL.r - Math.min(BAND, C.grindRate * dt * 2);
+      w.forEach((q, i) => {
+        const dxw = q[0] - WHEEL.x, dyw = q[1] - WHEEL.y, d = Math.hypot(dxw, dyw);
+        if (d >= WHEEL.r || d < 0.01) return;
+        // the stone wears the touching skin away a little each frame
+        const nd = Math.min(WHEEL.r, d + C.grindRate * dt * 2);
+        q[0] = WHEEL.x + dxw / d * nd; q[1] = WHEEL.y + dyw / d * nd; pc.gflag[i] = 1; any = true; touched += 0.05;
+      });
+      if (any) { setFromWorld(pc, w); pc.poly = remesh(pc.poly, pc.gflag); changed(pc); }
+      void lim; continue;
+    }
     eachCell(pc, (i, j, k) => {
       const [wx, wy] = toWorld(pc, i, j);
       const d = Math.hypot(wx - WHEEL.x, wy - WHEEL.y);
@@ -781,10 +907,10 @@ function accuracy() {
   }
   return { acc: uni ? inter / uni : 0, blade: bladeAll ? bladeMetal / bladeAll : 0, grip: gripAll ? gripWood / gripAll : 0 };
 }
-function onBoard(pc) { const lp = lowestPoint(pc); if (!lp) return false; let n = 0, inside = 0; eachCell(pc, (i, j, k) => { if (pc.m[k] < 0.5) return; n++; const [x, y] = toWorld(pc, i, j); if (x > BOARD.x && x < BOARD.x + BOARD.w && y > BOARD.y && y < BOARD.y + BOARD.h) inside++; }); return n > 0 && inside / n > 0.6; }
+function onBoard(pc) { const pts = samplePts(pc); if (!pts.length) return false; let inside = 0; for (const [x, y] of pts) if (x > BOARD.x && x < BOARD.x + BOARD.w && y > BOARD.y && y < BOARD.y + BOARD.h) inside++; return inside / pts.length > 0.6; }
 function edgeSharpness() {
-  let g = 0; for (const pc of pieces) if (pc.kind === 'metal') for (let k = 0; k < pc.ground.length; k++) if (pc.ground[k] && pc.m[k] < 0.5) g++;
-  return clamp(g / 90);
+  let g = 0; for (const pc of pieces) if (pc.poly) for (const f of pc.gflag) g += f;
+  return clamp(g / 70);
 }
 
 /* ===================== UI glue ===================== */
@@ -805,6 +931,7 @@ document.getElementById('bIngot').addEventListener('click', () => { sfx.unlock()
 document.getElementById('bBranch').addEventListener('click', () => { sfx.unlock(); spawn('branch'); });
 document.getElementById('bMirror').addEventListener('click', () => {
   const pc = state.selected; if (!pc) return;
+  if (pc.poly) { pc.poly = pc.poly.map(([x, y]) => [-x, y]).reverse(); pc.gflag.reverse(); changed(pc); settle(pc); sfx.clink(); return; }
   const G = pc.G;
   for (const arr of [pc.m, pc.ground]) for (let j = 0; j < G; j++) for (let i = 0; i < G / 2; i++) { const a = j * G + i, b = j * G + G - 1 - i; const t = arr[a]; arr[a] = arr[b]; arr[b] = t; }
   changed(pc); settle(pc); sfx.clink();
@@ -846,10 +973,10 @@ function toLogical(e) { return { x: (e.clientX - OFFX) / SCALE, y: e.clientY / S
 const ptrs = new Map();   // pointerId -> {role, ...}
 function knobPos(pc) {
   let minY = 1e9, cx = 0, n = 0;
-  for (const p of groupOf(pc)) eachCell(p, (i, j, k) => { if (p.m[k] < 0.5) return; const [x, y] = toWorld(p, i, j); cx += x; n++; if (y < minY) minY = y; });
+  for (const p of groupOf(pc)) for (const [x, y] of samplePts(p)) { cx += x; n++; if (y < minY) minY = y; }
   return n ? { x: cx / n, y: minY - 26, pivotY: 0 } : null;
 }
-function groupCenter(pc) { let cx = 0, cy = 0, n = 0; for (const p of groupOf(pc)) eachCell(p, (i, j, k) => { if (p.m[k] < 0.5) return; const [x, y] = toWorld(p, i, j); cx += x; cy += y; n++; }); return n ? [cx / n, cy / n] : [pc.x, pc.y]; }
+function groupCenter(pc) { let cx = 0, cy = 0, n = 0; for (const p of groupOf(pc)) for (const [x, y] of samplePts(p)) { cx += x; cy += y; n++; } return n ? [cx / n, cy / n] : [pc.x, pc.y]; }
 function rotateGroup(pc, da, pivot) {
   const c = Math.cos(da), s = Math.sin(da);
   for (const p of groupOf(pc)) { const dx = p.x - pivot[0], dy = p.y - pivot[1]; p.x = pivot[0] + dx * c - dy * s; p.y = pivot[1] + dx * s + dy * c; p.ang += da; }
@@ -1123,8 +1250,53 @@ function heatGlow(t) {
   const a = stops[k], b = stops[k + 1], f = clamp((t - a[0]) / (b[0] - a[0]));
   return [lerp(a[1], b[1], f), lerp(a[2], b[2], f), lerp(a[3], b[3], f), lerp(a[4], b[4], f)];
 }
+function smoothPath(pts) {
+  const n = pts.length; if (n < 3) return;
+  ctx.beginPath();
+  ctx.moveTo((pts[n - 1][0] + pts[0][0]) / 2, (pts[n - 1][1] + pts[0][1]) / 2);
+  for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; ctx.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }
+  ctx.closePath();
+}
+function drawMetal(pc) {
+  const w = worldPts(pc), hot = heatGlow(pc.T);
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+  for (const [x, y] of w) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+  ctx.save();
+  if (hot[3] > 0.05) { ctx.shadowColor = `rgba(${hot[0] | 0},${hot[1] | 0},${hot[2] | 0},${0.75 * hot[3]})`; ctx.shadowBlur = 24 * DPR; }
+  else { ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 6 * DPR; ctx.shadowOffsetY = 4 * DPR; }
+  smoothPath(w);
+  const g = ctx.createLinearGradient(minX, minY, maxX, maxY);
+  g.addColorStop(0, '#9aa0a9'); g.addColorStop(0.5, '#6f747d'); g.addColorStop(1, '#4b4f56');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.restore();
+  ctx.save(); smoothPath(w); ctx.clip();
+  speckle(ctx, minX, minY, maxX - minX, maxY - minY, Math.min(220, ((maxX - minX) * (maxY - minY)) / 30 | 0), 0.06, 0.18);
+  if (hot[3] > 0.02) {
+    // glowing metal: brighter in the middle, a touch darker at the edges where it loses heat
+    const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, R = Math.max(maxX - minX, maxY - minY) * 0.75;
+    const hg = ctx.createRadialGradient(cx, cy, 2, cx, cy, R);
+    hg.addColorStop(0, `rgba(${Math.min(255, hot[0] + 30) | 0},${Math.min(255, hot[1] + 40) | 0},${Math.min(255, hot[2] + 40) | 0},${hot[3]})`);
+    hg.addColorStop(1, `rgba(${hot[0] * 0.8 | 0},${hot[1] * 0.6 | 0},${hot[2] * 0.6 | 0},${hot[3] * 0.92})`);
+    ctx.fillStyle = hg; ctx.fillRect(minX - 2, minY - 2, maxX - minX + 4, maxY - minY + 4);
+  }
+  ctx.restore();
+  // rim: light catching the upper edges, shadow on the lower, bright where it has been ground
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  smoothPath(w); ctx.strokeStyle = hot[3] > 0.3 ? 'rgba(255,240,200,0.35)' : 'rgba(0,0,0,0.45)'; ctx.lineWidth = 1.2; ctx.stroke();
+  const n = w.length;
+  for (let i = 0; i < n; i++) {
+    const a = w[i], b = w[(i + 1) % n], nx = b[1] - a[1], ny = -(b[0] - a[0]), L = Math.hypot(nx, ny) || 1;
+    const lit = (-nx / L * 0.6 - ny / L * 0.8);
+    if (pc.gflag[i] && pc.gflag[(i + 1) % n]) { ctx.strokeStyle = 'rgba(235,242,250,0.95)'; ctx.lineWidth = 1.4; }
+    else if (lit > 0.2) { ctx.strokeStyle = `rgba(255,255,255,${0.35 * lit * (hot[3] > 0.3 ? 0.6 : 1)})`; ctx.lineWidth = 1; }
+    else continue;
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+  }
+  ctx.restore();
+}
 function drawPieces() {
   for (const pc of pieces) {
+    if (pc.poly) { drawMetal(pc); continue; }
     renderPiece(pc);
     const s = pc.G * CELL;
     ctx.save();
@@ -1210,7 +1382,7 @@ layout();
 let last = performance.now();
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
-window.__wb = { C, state, hm, saw, pieces: () => pieces, accuracy, spawn, strike, placeRivet, geo: () => ({ SCALE, OFFX, LH, BOARD, FIRE, ANVIL_Y, ANVIL_L, ANVIL_R, WHEEL, FLOOR_Y }), tryRest, columns, toWorld, lowestPoint, area };
+window.__wb = { worldPts, C, state, hm, saw, pieces: () => pieces, accuracy, spawn, strike, placeRivet, geo: () => ({ SCALE, OFFX, LH, BOARD, FIRE, ANVIL_Y, ANVIL_L, ANVIL_R, WHEEL, FLOOR_Y }), tryRest, columns, toWorld, lowestPoint, area };
 
 </script>
 </body>
