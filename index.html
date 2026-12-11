@@ -8,7 +8,7 @@
 <title>Ember &amp; Anvil</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;500&family=Caveat:wght@500&display=swap">
 <style>
   :root {
     color-scheme: dark;
@@ -26,114 +26,101 @@
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
   .hidden { display: none !important; }
   button {
-    font-family: var(--display); font-weight: 600; font-size: 16px; letter-spacing: 0.05em; text-transform: uppercase;
-    color: var(--soot); background: var(--ember); border: 0; border-radius: 6px; padding: 10px 12px;
+    font-family: var(--display); font-weight: 600; font-size: 15px; letter-spacing: 0.05em; text-transform: uppercase;
+    color: var(--soot); background: var(--ember); border: 0; border-radius: 6px; padding: 8px 10px;
     box-shadow: 0 3px 0 #9b4a16; cursor: pointer; touch-action: manipulation; line-height: 1.1;
   }
   button.alt { background: var(--iron-2); color: var(--ash); box-shadow: inset 0 0 0 1px var(--line), 0 3px 0 #0c0907; }
-  button.armed { background: #8fc3d8; box-shadow: 0 3px 0 #3d6878; }
   button:active { transform: translateY(2px); }
   button:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
-  button:disabled { opacity: 0.4; }
-  #controls {
-    position: fixed; left: 50%; transform: translateX(-50%); bottom: 0;
-    width: min(100vw, 460px); box-sizing: border-box; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
-    padding: 8px max(10px, env(safe-area-inset-left, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-right, 0px));
-    background: linear-gradient(rgba(22,17,14,0), rgba(22,17,14,0.92) 30%);
+  #top {
+    position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: min(100vw, 460px); box-sizing: border-box;
+    display: flex; gap: 6px; align-items: center; padding: calc(6px + env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) 6px max(8px, env(safe-area-inset-left, 0px));
   }
-  #controls button { padding: 10px 4px; font-size: 15px; }
-  .sheet {
-    position: fixed; left: 50%; transform: translateX(-50%); bottom: 0;
-    width: min(100vw, 460px); box-sizing: border-box; display: grid; gap: 8px;
-    padding: 14px max(16px, env(safe-area-inset-left, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-right, 0px));
-    background: rgba(26, 20, 16, 0.96); border-top: 1px solid var(--line); border-radius: 14px 14px 0 0;
+  #top .acc { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--brass); background: rgba(16,12,10,0.75); padding: 6px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+  #top button { padding: 6px 9px; font-size: 13px; }
+  #tray {
+    position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: min(100vw, 460px); box-sizing: border-box;
+    padding: 8px max(8px, env(safe-area-inset-left, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-right, 0px));
+    background: linear-gradient(#3a271a, #24170e); border-top: 2px solid #5a3a22; display: grid; gap: 6px;
   }
-  .sheet h2 { margin: 0; font-family: var(--display); font-size: 24px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; color: var(--ash); }
-  .sheet p { margin: 0; font-size: 15px; line-height: 1.4; color: var(--ash-dim); }
-  .sheet b { color: var(--ash); font-weight: 600; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .row > button { flex: 1 1 0; }
-  .meter { font-family: var(--mono); font-size: 12px; color: var(--brass); font-variant-numeric: tabular-nums; }
-  .bar { height: 8px; border-radius: 4px; background: var(--iron-2); overflow: hidden; }
-  .bar > i { display: block; height: 100%; width: 0; background: var(--ember); }
-  .overlay {
-    position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; box-sizing: border-box;
-    background: rgba(12, 9, 7, 0.72); overflow-y: auto; touch-action: pan-y;
+  .row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .row.mat { grid-template-columns: repeat(3, 1fr); }
+  .slot {
+    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px 5px; font-size: 12px;
+    background: rgba(20,14,10,0.6); color: var(--ash); box-shadow: inset 0 0 0 1px var(--line); text-transform: none; letter-spacing: 0.02em;
   }
-  .card {
-    width: min(100%, 420px); background: var(--iron); border: 1px solid var(--line); border-radius: 14px;
-    padding: 18px; display: grid; gap: 12px; box-sizing: border-box;
-  }
+  .slot svg { width: 30px; height: 22px; }
+  .slot.on { background: #7a4219; box-shadow: inset 0 0 0 2px #ffc070; color: #fff2dc; }
+  .slot b { font-family: var(--mono); font-weight: 500; color: var(--brass); }
+  .overlay { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; box-sizing: border-box; background: rgba(12,9,7,0.75); overflow-y: auto; touch-action: pan-y; }
+  .card { width: min(100%, 420px); background: var(--iron); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 12px; box-sizing: border-box; }
   .mark { font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--brass); }
-  h1 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 40px; line-height: 1; text-transform: uppercase; }
+  h1 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 38px; line-height: 1; text-transform: uppercase; }
   h1 span { color: var(--ember); }
   .card p { margin: 0; color: var(--ash-dim); font-size: 15px; line-height: 1.45; }
-  .orders { display: grid; gap: 10px; }
-  .order {
-    display: grid; grid-template-columns: 1fr; gap: 6px; text-align: left; background: var(--iron-2); color: var(--ash);
-    box-shadow: inset 0 0 0 1px var(--line); text-transform: none; font-family: var(--body); font-weight: 400; letter-spacing: 0; padding: 10px 12px;
-  }
-  .order canvas { position: static; width: 100%; height: 54px; }
-  .order .nm { font-family: var(--display); font-size: 20px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
-  .order .ds { font-size: 13px; color: var(--ash-dim); }
-  details { font-size: 14px; color: var(--ash-dim); line-height: 1.45; }
-  summary { color: var(--brass); cursor: pointer; font-family: var(--display); font-size: 17px; text-transform: uppercase; letter-spacing: 0.05em; }
-  details ul { padding-left: 18px; margin: 6px 0 0; display: grid; gap: 4px; }
+  .card ul { margin: 0; padding-left: 18px; color: var(--ash-dim); font-size: 14px; line-height: 1.45; display: grid; gap: 5px; }
+  .card b { color: var(--ash); font-weight: 600; }
   .stars { font-size: 26px; letter-spacing: 4px; color: #ffc45e; text-shadow: 0 0 10px rgba(255,170,60,0.5); }
   .stars .off { color: rgba(255,220,180,0.18); text-shadow: none; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   td { padding: 4px 0; border-bottom: 1px solid var(--line); }
   td.v { text-align: right; font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; }
-  td.bad { color: #ff9a7a; }
-  #grade .card { width: min(100%, 440px); }
+  .dim { color: var(--ash-dim); }
+  .btns { display: flex; gap: 8px; } .btns button { flex: 1; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 
-<div id="controls" class="hidden">
-  <button id="bFurnace">Furnace</button>
-  <button id="bTurn" class="alt">Turn ¼</button>
-  <button id="bHorn" class="alt">Horn</button>
-  <button id="bQuench" class="alt">Quench</button>
+<div id="top">
+  <button id="bRestart" class="alt">Restart</button>
+  <button id="bMirror" class="alt">Flip</button>
+  <span class="acc">accuracy <span id="accVal">—</span></span>
+  <button id="bDone">Hand over</button>
 </div>
 
-<div id="sheet" class="sheet hidden">
-  <h2 id="sTitle"></h2>
-  <p id="sText"></p>
-  <div id="sMeterWrap"><div class="meter" id="sMeter"></div><div class="bar"><i id="sFill"></i></div></div>
-  <div class="row" id="sRow"></div>
+<div id="tray">
+  <div class="row">
+    <button class="slot on" data-tool="hammer"><svg viewBox="0 0 30 22" aria-hidden="true"><rect x="3" y="3" width="11" height="15" rx="2" fill="#9aa0a8"/><rect x="13" y="9" width="16" height="4" rx="2" fill="#a0784c"/></svg>Hammer</button>
+    <button class="slot" data-tool="ball"><svg viewBox="0 0 30 22" aria-hidden="true"><rect x="5" y="3" width="7" height="12" fill="#9aa0a8"/><circle cx="8.5" cy="16" r="4" fill="#9aa0a8"/><rect x="11" y="8" width="17" height="3.5" rx="1.7" fill="#a0784c"/></svg>Ball-peen</button>
+    <button class="slot" data-tool="saw"><svg viewBox="0 0 30 22" aria-hidden="true"><path d="M3 18 L4 4 H26 L27 18" fill="none" stroke="#a0784c" stroke-width="2.5"/><rect x="2" y="16" width="26" height="3" fill="#c8ccd2"/></svg>Saw</button>
+    <button class="slot" data-tool="grind"><svg viewBox="0 0 30 22" aria-hidden="true"><circle cx="15" cy="11" r="9" fill="#8b857c"/><circle cx="15" cy="11" r="2" fill="#2b2d31"/></svg>Grindstone</button>
+    <button class="slot" data-tool="rivet"><svg viewBox="0 0 30 22" aria-hidden="true"><circle cx="15" cy="8" r="5" fill="#d9b25a"/><rect x="13" y="10" width="4" height="9" fill="#b08a3a"/></svg>Rivet <b id="nRivet">2</b></button>
+  </div>
+  <div class="row mat">
+    <button class="slot" id="bIngot"><svg viewBox="0 0 30 22" aria-hidden="true"><path d="M5 17 L8 6 H22 L25 17 Z" fill="#8f949c"/></svg>Iron bar <b id="nIngot">1</b></button>
+    <button class="slot" id="bBranch"><svg viewBox="0 0 30 22" aria-hidden="true"><rect x="2" y="9" width="26" height="4" rx="2" fill="#c49a64"/></svg>Ash branch <b id="nBranch">1</b></button>
+    <button class="slot" id="bHelp" onclick="document.getElementById('start').classList.remove('hidden')"><svg viewBox="0 0 30 22" aria-hidden="true"><circle cx="15" cy="11" r="8" fill="none" stroke="#d1ad62" stroke-width="2"/><text x="15" y="15" font-size="11" text-anchor="middle" fill="#d1ad62">?</text></svg>How to</button>
+  </div>
 </div>
 
 <div id="start" class="overlay">
   <div class="card">
-    <div class="mark">Ember &amp; Anvil · dagger demo</div>
-    <h1>Take an <span>order</span></h1>
-    <p>Forge a dagger from a flat bar, then make its handle by hand. Choose a commission.</p>
-    <div class="orders" id="orders"></div>
-    <details>
-      <summary>How to forge</summary>
-      <ul>
-        <li><b>Heat:</b> Furnace, then pump the bellows until the bar glows orange to yellow.</li>
-        <li><b>Strike:</b> press and hold on the bar, let go. Hold longer for a heavier blow. Let go while the ring glows for a clean blow.</li>
-        <li><b>Slide:</b> drag sideways to move the bar along the anvil.</li>
-        <li><b>Turn ¼</b> to work the width instead of the thickness.</li>
-        <li><b>Horn:</b> to curve a blade, turn it on edge, then strike past where it rests on the horn.</li>
-        <li>Never strike once the glow has gone. Cold steel cracks.</li>
-        <li><b>Quench</b> while it still glows, then carve, sand, oil and fit the handle.</li>
-      </ul>
-    </details>
+    <div class="mark">Ember &amp; Anvil · workbench</div>
+    <h1>Order: a <span>dagger</span></h1>
+    <p>Match the chalk drawing on the board: an iron blade and an ash grip, riveted together. Everything is done by hand.</p>
+    <ul>
+      <li><b>Move</b> pieces by dragging them. <b>Turn</b> a piece with the ↻ knob above it, or twist with two fingers.</li>
+      <li><b>Heat</b> the iron by holding it in front of the fire until it glows.</li>
+      <li><b>Forge:</b> stand the hot bar on the anvil, grab the hammer and swing it down. The metal squashes where you hit and spreads sideways. Faster swings move more. Turn the piece to work different edges.</li>
+      <li><b>Check</b> by laying the piece on the board. Accuracy shows at the top.</li>
+      <li><b>Saw</b> the branch to length: rest the blade on it and drag back and forth.</li>
+      <li><b>Grind</b> the edge by pressing the blade against the stone.</li>
+      <li><b>Rivet</b> the grip and blade where they overlap, lay it on the board and hand it over.</li>
+    </ul>
+    <button id="bStart">Start the order</button>
   </div>
 </div>
 
 <div id="grade" class="overlay hidden">
   <div class="card">
-    <div class="mark" id="gOrder"></div>
+    <div class="mark">Order · dagger</div>
     <div class="stars" id="gStars"></div>
     <h1 id="gTitle" style="font-size:32px"></h1>
     <p id="gFlavor"></p>
     <table id="gTable"></table>
-    <div class="row"><button id="gAgain">Forge another</button><button id="gView" class="alt">Admire it</button></div>
+    <div class="btns"><button id="gAgain">New order</button><button id="gBack" class="alt">Keep working</button></div>
   </div>
 </div>
 
@@ -377,38 +364,29 @@ function label(c, text, x, y, align = 'left', col = '#b9ab98', size = 11) {
 
 
 /* =====================================================================
-   TUNING: tweak the feel here. Temperatures run 0 (cold) .. 1 (white).
-   Sizes are in millimetres.
+   Ember & Anvil: workbench edition
+   You shape flat pieces of hot metal and wood by hand and match them to
+   the chalk drawing of the order. Tuning lives here.
    ===================================================================== */
 const CONFIG = {
   // Heat
-  heatRate:      0.55,  // how fast the bar heats in the furnace
-  fireBase:      0.35,  // fire level with no bellows
-  bellowsBoost:  0.2,   // fire added per bellows pump
-  fireDecay:     0.3,   // how fast the fire settles
-  coolRate:      0.035, // how fast the bar cools out of the furnace (higher = shorter working time)
-  anvilChill:    0.35,  // extra cooling where the bar touches the anvil
-  crackTemp:     0.3,   // strikes below this can crack the steel
-  crackChance:   0.6,
+  heatRate:      0.45,  // how fast metal heats in the fire
+  coolRate:      0.045, // how fast it cools outside the fire
+  workTemp:      0.35,  // below this, blows don't move the metal
   // Hammer
-  hammerPower:   1.6,   // mm a Heavy blow takes off at full heat (the main "strength" knob)
-  hammerWidth:   2.2,   // how wide each blow spreads along the bar, in slices (smaller = finer control)
-  spreadExp:     0.35,  // on the flat, how much of the squeeze goes into width (rest goes into length)
-  edgeThicken:   0.3,   // on edge, how much a blow thickens the bar
-  hornWrap:      0.26,  // radians of curve a Heavy blow wraps over the horn
-  holdRise:      0.55,  // seconds to wind up to a Heavy blow
-  sweetWindow:   0.25,  // seconds the Clean window stays open
-  // Starting bar
-  billetThick:   9,     // mm
-  billetWidth:   26,    // mm, close to the finished blade width so you mostly draw it out
-  spareSteel:    0.06,  // extra steel beyond what a perfect dagger needs (0.06 = 6% spare)
-  // Woodwork
-  carveRate:     1.0,   // how fast the drawknife takes wood off
-  sandRate:      0.004, // how fast sanding smooths per pixel of scrubbing
-  oilRate:       0.006, // how fast oil soaks in per pixel of wiping
-  handleSwing:   1.0,   // speed of the handle sway when fitting
-  // Feel
-  shake:         6,
+  hammerPower:   3.6,   // px of metal a full-strength flat blow crushes at full heat (main "strength" knob)
+  swingMin:      300,   // px/s: slower than this the hammer just rests on the metal
+  swingFull:     1100,  // px/s: a full-strength swing
+  liftSpring:    150,   // how fast the hammer rises with your finger (lower = heavier)
+  dropSpring:    330,   // how hard it follows you down
+  hammerDamping: 19,
+  sideways:      1.6,   // how strongly crushed metal flows sideways rather than up or down
+  // Grindstone and saw
+  grindRate:     1.6,   // how fast the stone eats metal where it touches
+  sawRate:       0.010, // how deep each px of sawing goes (fraction of the piece)
+  // Grading
+  accuracyNeeded: 0.7,
+  shake:         5,
   haptics:       true,
   volume:        0.8,
 };
@@ -417,617 +395,592 @@ for (const [k, v] of new URLSearchParams(location.search)) if (k in C) C[k] = ty
 const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (reduceMotion) C.shake *= 0.25;
 
-const POWER_TIERS = [
-  { name: 'Tap', mult: 0.35, col: '#c98a5a' },
-  { name: 'Medium', mult: 0.7, col: '#ff9a4a' },
-  { name: 'Heavy', mult: 1.0, col: '#ff7a24' },
-  { name: 'Clean', mult: 1.35, col: '#fff1c9', sweet: true },
-  { name: 'Tired', mult: 0.55, col: '#9a5a3a' },
-];
-const WOODS = {
-  ash:    { name: 'Ash',    base: '#cfae78', dark: '#8d6b3e', soft: 1.0,  note: 'pale and springy' },
-  walnut: { name: 'Walnut', base: '#7a4a2e', dark: '#2f1a10', soft: 0.85, note: 'dark and rich' },
-  oak:    { name: 'Oak',    base: '#b88f58', dark: '#6f5230', soft: 0.75, note: 'hard and tough' },
-  birch:  { name: 'Birch',  base: '#e3d3b0', dark: '#a8946d', soft: 1.1,  note: 'light and fine' },
-};
-
-/* ===================== Dagger target (mm along the bar from the tang end) ===================== */
-const TANG = 68, BLADE_END = 262, CURVE_TARGET = 0.45;
-function target(a) {
-  if (a < 0 || a > BLADE_END) return { th: 0, wd: 0 };
-  if (a < TANG) return { th: 6, wd: 9 };
-  if (a < TANG + 8) { const k = smooth01((a - TANG) / 8); return { th: lerp(6, 5.5, k), wd: lerp(9, 30, k) }; }
-  const th = a < 150 ? 5.5 : lerp(5.5, 1.6, (a - 150) / (BLADE_END - 150));
-  const wd = a < 180 ? 30 : 30 * Math.sqrt(Math.max(0, 1 - ((a - 180) / (BLADE_END - 180)) ** 2));
-  return { th, wd };
-}
-// how much steel a perfect dagger contains, so the starting bar always holds enough
-let TARGET_VOLUME = 0;
-function computeTargetVolume() { let v = 0; for (let a = 0.05; a < BLADE_END; a += 0.1) { const t = target(a); v += t.th * t.wd * 0.1; } TARGET_VOLUME = v; }
-function targetBend(a) { return state.order === 'curved' && a > 90 ? CURVE_TARGET / (BLADE_END - 90) : 0; }
-function smooth01(k) { k = clamp(k); return k * k * (3 - 2 * k); }
-
-/* ===================== Helpers ===================== */
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 const rand = (a, b) => a + Math.random() * (b - a);
-const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 /* ===================== Layout ===================== */
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
 const LW = 400;
 let LH = 800, SCALE = 1, OFFX = 0, DPR = 1;
-let FACE_Y, FACE_L, AS, FACE_R, HORN_X, HORN_R, F, MOUTH, BARREL, MINI_TOP, SCENE_BOT, HUD_H = 58;
-const UNIT = 1.05;          // px per mm in the forge view
-const VH = 1.6;             // thickness is drawn exaggerated so it reads on a phone
-
+let BOARD, FIRE, ANVIL_Y, ANVIL_L, ANVIL_R, ANVIL_S, WHEEL, FLOOR_Y, WORK_TOP;
 function layout() {
   DPR = Math.min(2, window.devicePixelRatio || 1);
   const W = window.innerWidth, H = window.innerHeight;
   const stageW = Math.min(W, H * 0.62);
   SCALE = stageW / LW; OFFX = (W - stageW) / 2; LH = H / SCALE;
   canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
-  const bottomReserve = 78 / SCALE;
-  MINI_TOP = LH - bottomReserve - 98;
-  SCENE_BOT = MINI_TOP - 6;
-  AS = clamp((SCENE_BOT - HUD_H - 190) / 142, 1.0, 1.45);
-  FACE_Y = SCENE_BOT - 142 * AS;
-  FACE_L = 122; FACE_R = FACE_L + 150 * AS;
-  HORN_X = 200; HORN_R = 22 * AS;
-  const fy = Math.max(HUD_H + 6, FACE_Y - 250), fh = Math.min(200, FACE_Y - 46 - fy);
-  F = { x: 8, y: fy, w: 168, h: Math.max(110, fh) };
-  MOUTH = { x: F.x + F.w * 0.2, y: F.y + F.h * 0.32, w: F.w * 0.6, h: F.h * 0.55 };
-  BARREL = { x: 306, y: Math.max(HUD_H + 40, FACE_Y - 150), w: 84, h: 86 };
+  const trayH = 132 / SCALE;
+  FLOOR_Y = LH - trayH;
+  BOARD = { x: 8, y: 48, w: 150, h: Math.min(300, FLOOR_Y - 330) };
+  FIRE = { x: 176, y: BOARD.y + 120, w: 210, h: 70 };
+  ANVIL_S = 0.62; ANVIL_Y = FLOOR_Y - 142 * ANVIL_S - 4;
+  ANVIL_L = 236; ANVIL_R = ANVIL_L + 150 * ANVIL_S;
+  WHEEL = { x: (ANVIL_L + ANVIL_R) / 2, y: ANVIL_Y + 30, r: 52 };
+  WORK_TOP = 44;
 }
+
+/* ===================== The order: a dagger drawn in chalk ===================== */
+// target silhouette in board space, tip up. Blade is metal, grip is wood.
+function boardTarget() {
+  const cx = BOARD.x + BOARD.w / 2, top = BOARD.y + 18;
+  const bladeLen = Math.min(150, BOARD.h * 0.55), gripLen = Math.min(78, BOARD.h * 0.3), hw = 13;
+  return { cx, top, bladeLen, gripLen, hw, guardY: top + bladeLen, gripTop: top + bladeLen + 6 };
+}
+function inBlade(px, py) {
+  const t = boardTarget(), s = (py - t.top) / t.bladeLen;
+  if (s < 0 || s > 1) return false;
+  const w = s < 0.28 ? t.hw * Math.pow(Math.sin(s / 0.28 * Math.PI / 2), 0.8) : t.hw * (1 - 0.1 * (s - 0.28));
+  return Math.abs(px - t.cx) <= w;
+}
+function inGrip(px, py) {
+  const t = boardTarget();
+  return py >= t.gripTop && py <= t.gripTop + t.gripLen && Math.abs(px - t.cx) <= 7;
+}
+
+/* ===================== Pieces: flat plates of metal or wood on a fine grid ===================== */
+const CELL = 2;           // px per grid cell
+let pieces = [], nextId = 1, rivets = [];
+function makePiece(kind, wPx, hPx, x, y, G) {
+  G = G || Math.ceil(Math.max(wPx, hPx) * 1.2 / CELL) + 8;
+  const pc = { id: nextId++, kind, G, m: new Float32Array(G * G), ground: new Uint8Array(G * G), x, y, ang: 0, T: 0.05, group: 0, resting: false,
+    cv: document.createElement('canvas'), dirty: true, lastT: -1, cut: null, cols: null, colsKey: '' };
+  pc.group = pc.id;
+  const cw = Math.round(wPx / CELL), ch = Math.round(hPx / CELL), i0 = Math.floor((G - cw) / 2), j0 = Math.floor((G - ch) / 2);
+  for (let j = j0; j < j0 + ch; j++) for (let i = i0; i < i0 + cw; i++) pc.m[j * G + i] = 1;
+  pc.cv.width = G * 2; pc.cv.height = G * 2;
+  pieces.push(pc);
+  return pc;
+}
+function toWorld(pc, i, j) {
+  const lx = (i + 0.5 - pc.G / 2) * CELL, ly = (j + 0.5 - pc.G / 2) * CELL, c = Math.cos(pc.ang), s = Math.sin(pc.ang);
+  return [pc.x + lx * c - ly * s, pc.y + lx * s + ly * c];
+}
+function toLocal(pc, px, py) {
+  const dx = px - pc.x, dy = py - pc.y, c = Math.cos(pc.ang), s = Math.sin(pc.ang);
+  return [(dx * c + dy * s) / CELL + pc.G / 2 - 0.5, (-dx * s + dy * c) / CELL + pc.G / 2 - 0.5];
+}
+function massAt(pc, px, py) {
+  const [fi, fj] = toLocal(pc, px, py), i = Math.round(fi), j = Math.round(fj);
+  if (i < 0 || j < 0 || i >= pc.G || j >= pc.G) return 0;
+  return pc.m[j * pc.G + i];
+}
+function eachCell(pc, fn) { const G = pc.G; for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const k = j * G + i; if (pc.m[k] > 0.02) fn(i, j, k); } }
+function lowestPoint(pc) { let best = null; eachCell(pc, (i, j, k) => { if (pc.m[k] < 0.5) return; const [x, y] = toWorld(pc, i, j); if (!best || y > best[1]) best = [x, y]; }); return best; }
+function area(pc) { let a = 0; for (let k = 0; k < pc.m.length; k++) a += pc.m[k]; return a * CELL * CELL; }
+// top surface of a piece per screen column, cached until it moves or changes shape
+function columns(pc) {
+  const key = `${pc.x.toFixed(2)},${pc.y.toFixed(2)},${pc.ang.toFixed(4)},${pc.ver || 0}`;
+  if (pc.colsKey === key) return pc.cols;
+  const cols = new Map();
+  eachCell(pc, (i, j, k) => {
+    if (pc.m[k] < 0.5) return;
+    const [x, y] = toWorld(pc, i, j);
+    for (const xx of [Math.floor(x - 1), Math.floor(x), Math.floor(x + 1)]) { const v = cols.get(xx); if (v === undefined || y - 1 < v) cols.set(xx, y - 1); }
+  });
+  pc.cols = cols; pc.colsKey = key; return cols;
+}
+function changed(pc) { pc.dirty = true; pc.ver = (pc.ver || 0) + 1; }
+function groupOf(pc) { return pieces.filter(p => p.group === pc.group); }
 
 /* ===================== State ===================== */
 const state = {
-  phase: 'start',     // start | forge | quench | wood | carve | sand | oil | fit | graded
-  order: 'straight',
-  fire: C.fireBase, bellowsAnim: 0, shake: 0, time: 0, hitStop: 0,
-  hint: '', quenchArm: 0, strikes: 0, heats: 0, cracks: 0,
-  hardened: false, quenchT: 0,
-  wood: 'walnut', grit: 0, fitAngle: 0, fitT: 0, fitStage: 'swing', rivets: 0, fitScore: 0,
-  view: false,
+  phase: 'start',      // start | work | graded
+  tool: 'hammer',      // hammer | ball | saw | grind | rivet
+  shake: 0, hitStop: 0, time: 0, strikes: 0, selected: null,
+  stock: { ingot: 1, branch: 1, rivet: 2 },
+  hint: '', fire: 0.7,
 };
-const bar = {
-  th: [], wd: [], dl: [], bF: [], bE: [], T: [], crack: [], squash: [],
-  loc: 'anvil', tongsX: 300, orient: 'flat', mode: 'face', move: null, q: 0,
-};
-let hold = null;          // current press: {k, t, x, y, lastX, sliding}
-let anim = null;          // hammer swing in progress
+const hm = { x: 330, y: 300, vx: 0, vy: 0, held: false, fx: 0, fy: 0, cool: 0, id: null, offX: 0, offY: 0 };
+const saw = { x: 300, y: 260, vx: 0, held: false, id: null, offX: 0, offY: 0, lastX: 0, rub: 0 };
 let parts = [], floats = [];
-let quenchPose = null;
+const HAMMERS = {
+  hammer: { name: 'Hammer', face: 30, power: 1.0, head: 1.15 },
+  ball:   { name: 'Ball-peen', face: 14, power: 1.35, head: 0.9 },
+};
 
-function resetBar() {
-  const area = C.billetThick * C.billetWidth;
-  const len = TARGET_VOLUME * (1 + C.spareSteel) / area;
-  const n = Math.round(len / 2.3);
-  bar.th = new Array(n).fill(C.billetThick); bar.wd = new Array(n).fill(C.billetWidth); bar.dl = new Array(n).fill(len / n);
-  bar.bF = new Array(n).fill(0); bar.bE = new Array(n).fill(0); bar.T = new Array(n).fill(0.05);
-  bar.crack = new Array(n).fill(0); bar.squash = new Array(n).fill(0);
-  bar.loc = 'anvil'; bar.orient = 'flat'; bar.mode = 'face'; bar.move = null;
-  bar.tongsX = FACE_R - 8;
+function newJob() {
+  pieces = []; rivets = []; parts = []; floats = [];
+  state.stock = { ingot: 1, branch: 1, rivet: 2 };
+  state.strikes = 0; state.selected = null; state.tool = 'hammer';
+  Object.assign(hm, { x: ANVIL_L - 60, y: ANVIL_Y - 120, vx: 0, vy: 0, held: false });
+  Object.assign(saw, { x: 300, y: FIRE.y - 100, held: false });
+  syncTray();
 }
-const NS = () => bar.th.length;
-const barLen = () => bar.dl.reduce((a, b) => a + b, 0);
-const barVolume = () => { let v = 0; for (let k = 0; k < bar.th.length; k++) v += bar.th[k] * bar.wd[k] * bar.dl[k]; return v; };
-
-/* ===================== Bar geometry ===================== */
-function bends() { return bar.orient === 'flat' ? bar.bF : bar.bE; }
-function spine() {
-  const b = bends(), pts = [[bar.tongsX, FACE_Y]];
-  let cum = 0;
-  for (let k = 0; k < NS(); k++) {
-    cum += b[k];
-    // on the face a curved end lifts (convex side down); over the horn it wraps down around it
-    const ang = bar.mode === 'face' ? Math.PI + cum : Math.PI - cum;
-    const p = pts[k];
-    pts.push([p[0] + Math.cos(ang) * bar.dl[k] * UNIT, p[1] + Math.sin(ang) * bar.dl[k] * UNIT]);
-  }
-  return pts;
-}
-function heights() {
-  const out = [];
-  for (let k = 0; k <= NS(); k++) {
-    const i = Math.min(NS() - 1, k);
-    const h = bar.orient === 'flat' ? bar.th[i] * VH : bar.wd[i];
-    out.push(h * UNIT * (1 - 0.3 * bar.squash[i]));
-  }
-  return out;
-}
-function temps() { const out = []; for (let k = 0; k <= NS(); k++) out.push(bar.T[Math.min(NS() - 1, k)]); return out; }
-function arcAt(k) { let s = 0; for (let j = 0; j < k; j++) s += bar.dl[j]; return s; }
-function sampleAt(a) {
-  let s = 0;
-  for (let k = 0; k < NS(); k++) { if (a <= s + bar.dl[k]) return { th: bar.th[k], wd: bar.wd[k] }; s += bar.dl[k]; }
-  return { th: 0, wd: 0 };
-}
-// keep slices short as the bar stretches, so the shape stays smooth
-function resample() {
-  for (let k = 0; k < NS() && NS() < 160; k++) {
-    if (bar.dl[k] <= 4.2) continue;
-    const half = bar.dl[k] / 2;
-    for (const key of ['th', 'wd', 'T', 'crack', 'squash']) bar[key].splice(k + 1, 0, bar[key][k]);
-    bar.dl[k] = half; bar.dl.splice(k + 1, 0, half);
-    bar.bF[k] /= 2; bar.bF.splice(k + 1, 0, bar.bF[k]);
-    bar.bE[k] /= 2; bar.bE.splice(k + 1, 0, bar.bE[k]);
-    bar.crack[k + 1] = 0;
-  }
+function spawn(kind) {
+  if (state.stock[kind] <= 0) { say('None left for this job', LW / 2, FIRE.y + FIRE.h + 44); return; }
+  state.stock[kind]--;
+  let pc;
+  if (kind === 'ingot') { pc = makePiece('metal', 46, 58, 262, FIRE.y + 34, 160); pc.T = 0.05; say('Iron bar: heat it in the fire', LW / 2, FIRE.y + FIRE.h + 44); }
+  else { pc = makePiece('wood', 150, 12, 290, FIRE.y - 40, 90); pc.ang = 0; say('Ash branch: saw a grip to length', LW / 2, FIRE.y + FIRE.h + 44); }
+  state.selected = pc;
+  sfx.clink(); syncTray();
 }
 
-/* ===================== Striking ===================== */
-const plastAt = k => bar.T[k] < C.crackTemp ? 0 : clamp((bar.T[k] - C.crackTemp) / 0.5);
-function tierNow(t) {
-  if (t < C.holdRise) { const p = t / C.holdRise; return { ...POWER_TIERS[p < 0.35 ? 0 : p < 0.75 ? 1 : 2], p }; }
-  if (t < C.holdRise + C.sweetWindow) return { ...POWER_TIERS[3], p: 1 };
-  return { ...POWER_TIERS[4], p: 0.7 };
-}
-function nearestSeg(x, y) {
-  const pts = spine(), hs = heights(); let best = -1, bd = 1e9;
-  for (let k = 0; k < NS(); k++) {
-    const mx = (pts[k][0] + pts[k + 1][0]) / 2, my = (pts[k][1] + pts[k + 1][1]) / 2 - hs[k] / 2;
-    const d = Math.hypot(mx - x, (my - y) * 0.6); if (d < bd) { bd = d; best = k; }
+/* ===================== Forging ===================== */
+const HEAD_DROP = 22;
+function hammerInfo() { return HAMMERS[state.tool === 'ball' ? 'ball' : 'hammer']; }
+function surfaceUnder(x0, x1) {
+  let best = { y: FLOOR_Y, pc: null, kind: 'floor' };
+  if (state.tool !== 'grind' && x1 >= ANVIL_L && x0 <= ANVIL_R) best = { y: ANVIL_Y, pc: null, kind: 'anvil' };
+  for (const pc of pieces) {
+    if (!pc.resting) continue;
+    const cols = columns(pc);
+    for (let x = Math.floor(x0); x <= Math.ceil(x1); x++) { const y = cols.get(x); if (y !== undefined && y < best.y) best = { y, pc, kind: 'piece', x }; }
   }
-  return { k: best, d: bd };
+  return best;
 }
-function segTop(k) {
-  const pts = spine(), top = barPolygon(pts, heights());
-  return { x: (top[k][0] + top[k + 1][0]) / 2, y: (top[k][1] + top[k + 1][1]) / 2, bx: (pts[k][0] + pts[k + 1][0]) / 2, by: (pts[k][1] + pts[k + 1][1]) / 2 };
+function updateHammer(dt) {
+  const usable = state.tool === 'hammer' || state.tool === 'ball';
+  const sub = 4, h = dt / sub, info = hammerInfo();
+  const tx = hm.held ? hm.fx - hm.offX : ANVIL_L - 60, ty = hm.held ? hm.fy - hm.offY : ANVIL_Y - 120;
+  for (let i = 0; i < sub; i++) {
+    const kx = hm.held ? 260 : 50, ky = !hm.held ? 50 : ty < hm.y ? C.liftSpring : C.dropSpring, c = hm.held ? C.hammerDamping : 11;
+    hm.vx += (kx * (tx - hm.x) - c * hm.vx) * h;
+    hm.vy += (ky * (ty - hm.y) - c * hm.vy) * h;
+    hm.x += hm.vx * h; hm.y += hm.vy * h;
+    hm.cool -= h;
+    if (!usable) continue;
+    const half = info.face / 2, srf = surfaceUnder(hm.x - half, hm.x + half), face = hm.y + HEAD_DROP * info.head;
+    if (face > srf.y) {
+      const v = hm.vy;
+      hm.y = srf.y - HEAD_DROP * info.head;
+      if (v > C.swingMin && hm.cool <= 0) { impact(srf, v); hm.vy = -v * 0.28; hm.vx *= 0.5; hm.cool = 0.12; return; }
+      hm.vy = Math.min(0, hm.vy);
+    }
+  }
 }
-function hornContact() { let s = 0; for (let k = 0; k < NS(); k++) { s += bar.dl[k] * UNIT; if (s >= bar.tongsX - HORN_X) return k; } return -1; }
-
-function doStrike(k, tier) {
-  if (k < 0 || k >= NS()) return;
-  const pos = segTop(k), pl = plastAt(k);
+function impact(srf, v) {
+  const e = clamp((v - C.swingMin) / (C.swingFull - C.swingMin), 0.05, 1.3);
+  if (srf.kind === 'piece') { strike(srf.pc, e); return; }
+  if (srf.kind === 'anvil') { sfx.hit(0.1, 0.35 + 0.5 * e, true); spawnSparks(hm.x, srf.y, 2 + Math.round(4 * e), false); state.shake = 1 + 2 * e; vibrate(6); }
+}
+function strike(pc, e) {
+  const info = hammerInfo(), x = hm.x, faceY = hm.y + HEAD_DROP * info.head;
+  if (pc.kind !== 'metal') { sfx.hit(0.6, 0.5, true); say('Wood just dents. Forge the metal', x, faceY - 30); return; }
+  const pl = smooth(C.workTemp, 0.85, pc.T);
   state.strikes++;
-  if (pl <= 0) {
-    sfx.hit(0, 0.6, false); state.hitStop = 0.03; state.shake = 2; spawnSparks(pos.x, pos.y, 5, false);
-    if (Math.random() < C.crackChance * tier.mult && !bar.crack[k]) { bar.crack[k] = 1; state.cracks++; sfx.crack(); say('Crack! It was too cold', pos.x, pos.y - 30, '#ff8a6a'); }
-    else say('Too cold. Back in the fire', pos.x, pos.y - 30, '#bcd6ff');
-    vibrate(8); return;
+  if (pl <= 0.01) { sfx.hit(0, 0.7, false); spawnSparks(x, faceY, 5, false); state.shake = 2; say('Too cold. Heat it in the fire', x, faceY - 30, '#bcd6ff'); vibrate(8); return; }
+  const depth = C.hammerPower * e * info.power * pl, half = info.face / 2;
+  const cols = columns(pc), G = pc.G;
+  // crush: metal under the hammer face, from the top surface down by `depth`
+  const zone = []; let removed = 0;
+  eachCell(pc, (i, j, k) => {
+    const [wx, wy] = toWorld(pc, i, j);
+    const dx = Math.abs(wx - x); if (dx > half) return;
+    const top = cols.get(Math.round(wx)); if (top === undefined) return;
+    const f = 1 - 0.6 * (dx / half) ** 2, cut = top + 1 + depth * f;
+    if (wy - CELL / 2 >= cut) return;
+    const frac = clamp((cut - (wy - CELL / 2)) / CELL);
+    const take = pc.m[k] * frac;
+    pc.m[k] -= take; removed += take; zone.push(k);
+  });
+  if (removed <= 0) return;
+  const top0 = cols.get(Math.round(x)) ?? faceY;
+  const back = flowSideways(pc, removed, x, half, top0 + depth, depth);
+  if (back > 0) { const per = back / zone.length; for (const k of zone) pc.m[k] = Math.min(1, pc.m[k] + per); }
+  relax(pc, 4);
+  soften(pc, x, top0 + depth, 46, 0.45);
+  changed(pc); settle(pc);
+  state.hitStop = 0.03 + 0.02 * e; state.shake = 1.5 + C.shake * e;
+  sfx.hit(pl, e, false);
+  spawnSparks(x, faceY, Math.round(6 + 26 * pl * e), true);
+  vibrate(Math.round(8 + 16 * e));
+}
+// crushed metal bulges out of the sides just below the blow, most at the top, tapering down
+function cellAt(pc, wx, wy) { const [fi, fj] = toLocal(pc, wx, wy), i = Math.round(fi), j = Math.round(fj); return i < 1 || j < 1 || i >= pc.G - 1 || j >= pc.G - 1 ? -1 : j * pc.G + i; }
+function flowSideways(pc, amount, hx, half, topY, depth) {
+  const band = Math.max(10, depth * 3.5), rows = [];
+  for (let y = topY + 1; y < Math.min(topY + band, ANVIL_Y - 1); y += CELL) rows.push(y);
+  if (!rows.length) return amount;
+  // share between the two sides by how much metal lies on each side of the blow
+  let wl = 0, wr = 0;
+  for (const y of rows) for (let d = 1; d < 120; d += CELL) { if (massAt(pc, hx - d, y) > 0.5) wl++; if (massAt(pc, hx + d, y) > 0.5) wr++; }
+  if (wl + wr === 0) { wl = wr = 1; }
+  let wsum = 0; const rw = rows.map((_, r) => { const w = 0.25 + (1 - r / rows.length) ** 1.5; wsum += w; return w; });
+  // grow each side one layer at a time (top rows faster), so the bulge stays rounded instead of spiking
+  let leftover = 0;
+  for (const [side, share] of [[-1, wl / (wl + wr)], [1, wr / (wl + wr)]]) {
+    let amt = amount * share;
+    for (let round = 0; round < 40 && amt > 1e-4; round++) {
+      const front = [];
+      rows.forEach((y, r) => {
+        let x = hx, steps = 0;
+        while (steps++ < 140) { const k = cellAt(pc, x, y); if (k < 0) return; if (pc.m[k] < 0.98) break; x += side * CELL * 0.5; }
+        const k = cellAt(pc, x, y); if (k >= 0 && !front.some(f => f[0] === k)) front.push([k, rw[r]]);
+      });
+      if (!front.length) break;
+      const W = front.reduce((t, f) => t + f[1], 0);
+      let used = 0;
+      for (const [k, w] of front) { const g = Math.min(1 - pc.m[k], amt * w / W); pc.m[k] += g; used += g; }
+      amt -= used;
+      if (used < 1e-5) break;
+    }
+    if (amt > 1e-4) leftover += amt;
   }
-  const str = tier.mult;
-  let result = '';
-  if (bar.mode === 'face') {
-    const onFace = pos.bx >= FACE_L - 2 && pos.bx <= FACE_R + 2;
-    const resting = pos.by >= FACE_Y - 3;
-    if (!onFace) { sfx.hit(0.3, 0.4, true); state.shake = 1.5; say('Nothing under it there', pos.x, pos.y - 30); return; }
-    if (!resting) {
-      const b = bends(), amt = 0.4 * str * pl;
-      let from = k; while (from > 0 && segTop(from - 1).by < FACE_Y - 3) from--;
-      let before = 0; for (const v of b) before += v;
-      for (let j = Math.max(0, from - 2); j <= k; j++) b[j] *= 1 - amt;
-      let after = 0; for (const v of b) after += v;
-      result = `straightened ${((before - after) * 57.3).toFixed(0)}°`;
-    } else {
-      const flat = bar.orient === 'flat', h0 = flat ? bar.th[k] : bar.wd[k];
-      const reach = Math.ceil(C.hammerWidth * 2.2);
-      for (let j = k - reach; j <= k + reach; j++) {
-        if (j < 0 || j >= NS()) continue;
-        const g = Math.exp(-((j - k) ** 2) / (2 * C.hammerWidth * C.hammerWidth));
-        const d = C.hammerPower * str * g * (0.25 + 0.75 * plastAt(j));
-        if (d < 0.005) continue;
-        const t0 = bar.th[j], w0 = bar.wd[j];
-        let t1, w1;
-        if (flat) { t1 = Math.max(1.2, t0 - d); w1 = w0 * Math.pow(t0 / t1, C.spreadExp); }
-        else { w1 = Math.max(1.5, w0 - d * 2); t1 = t0 * Math.pow(w0 / w1, C.edgeThicken); }
-        bar.dl[j] *= (t0 * w0) / (t1 * w1);
-        bar.th[j] = t1; bar.wd[j] = w1;
-        bar.squash[j] = Math.max(bar.squash[j], g * Math.min(1, str));
-        bends()[j] *= 0.85;
+  return leftover;
+}
+// crushed metal flows through the piece to its nearest free edges, preferring sideways (the anvil holds the bottom, the hammer the top)
+const qbuf = new Int32Array(170 * 170), dbuf = new Int16Array(170 * 170);
+function flow(pc, zone, amount, ix, iy, half) {
+  const G = pc.G; let remaining = amount;
+  const blocked = (wx, wy) => wy > ANVIL_Y - 0.5 || (Math.abs(wx - ix) < half + 1 && wy < iy);
+  for (let iter = 0; iter < 8 && remaining > 1e-4; iter++) {
+    dbuf.fill(-1, 0, G * G);
+    let qh = 0, qt = 0;
+    for (const k of zone) { dbuf[k] = 0; qbuf[qt++] = k; }
+    const cand = [];
+    while (qh < qt) {
+      const c = qbuf[qh++], d = dbuf[c], ci = c % G, cj = (c / G) | 0;
+      for (let n = 0; n < 4; n++) {
+        const ni = ci + (n === 0 ? 1 : n === 1 ? -1 : 0), nj = cj + (n === 2 ? 1 : n === 3 ? -1 : 0);
+        if (ni < 1 || nj < 1 || ni >= G - 1 || nj >= G - 1) continue;
+        const k = nj * G + ni; if (dbuf[k] !== -1) continue;
+        dbuf[k] = d + 1;
+        if (pc.m[k] >= 0.98) { if (d + 1 < 40) qbuf[qt++] = k; }
+        else cand.push(k);
       }
-      const h1 = flat ? bar.th[k] : bar.wd[k];
-      result = `−${(h0 - h1).toFixed(1)} mm ${flat ? 'thick' : 'wide'}`;
-      resample();
     }
-  } else {
-    const kc = hornContact();
-    if (kc < 0 || k <= kc) { sfx.hit(0.3, 0.3, true); state.shake = 1.5; say('Strike past where it rests on the horn', pos.x, pos.y - 30); return; }
-    const b = bends();
-    let budget = C.hornWrap * str * pl, before = 0, after = 0;
-    for (const v of b) before += v;
-    for (let j = kc + 1; j <= k && budget > 0; j++) {
-      const need = Math.max(0, (bar.dl[j] * UNIT) / (HORN_R + 1) - b[j]);
-      const give = Math.min(need, budget);
-      b[j] += give; budget -= give;
+    const scored = [];
+    let best = 1e9;
+    for (const k of cand) {
+      const [wx, wy] = toWorld(pc, k % G, (k / G) | 0);
+      if (blocked(wx, wy)) continue;
+      const dxw = wx - ix, dyw = wy - iy, len = Math.hypot(dxw, dyw) + 1e-6;
+      const eff = dbuf[k] * (1 + C.sideways * Math.abs(dyw) / len);
+      scored.push([k, eff]); if (eff < best) best = eff;
     }
-    for (const v of b) after += v;
-    bar.squash[k] = 0.4 * str;
-    result = `curved ${((after - before) * 57.3).toFixed(0)}°`;
-    if (bar.orient === 'flat' && state.order === 'curved') result += ' (flat: wrong way)';
+    if (!scored.length) { // nowhere to go: thicken around the blow instead (keeps the metal)
+      const per = remaining / zone.length; for (const k of zone) pc.m[k] += per; return;
+    }
+    let sumW = 0; const sel = [];
+    for (const [k, eff] of scored) if (eff <= best + 2) { const w = Math.exp(-(eff - best)); sel.push([k, w]); sumW += w; }
+    let given = 0;
+    for (const [k, w] of sel) { const g = Math.min(1 - pc.m[k], remaining * w / sumW); if (g > 0) { pc.m[k] += g; given += g; } }
+    remaining -= given;
+    if (given < 1e-5) break;
   }
-  state.hitStop = 0.03 + 0.025 * str;
-  state.shake = 1.5 + C.shake * str * 0.8;
-  sfx.hit(pl, str, false);
-  spawnSparks(pos.x, pos.y, Math.round(6 + 28 * pl * str), true);
-  say(`${tier.name}  ${result}`, pos.x, pos.y - 36, tier.col);
-  vibrate(Math.round(8 + 18 * str));
+}
+// hot metal doesn't keep ragged spikes: spiky cells hand their metal to nearby notches (mass is conserved)
+const nbr = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
+function relax(pc, passes) {
+  const G = pc.G, m = pc.m;
+  const count = k => { const i = k % G, j = (k / G) | 0; let n = 0; for (const [a, b] of nbr) { const ii = i + a, jj = j + b; if (ii >= 0 && jj >= 0 && ii < G && jj < G && m[jj * G + ii] > 0.5) n++; } return n; };
+  for (let pass = 0; pass < passes; pass++) {
+    for (let j = 1; j < G - 1; j++) for (let i = 1; i < G - 1; i++) {
+      const k = j * G + i; if (m[k] <= 0.01) continue;
+      const n = count(k);
+      if (n > 4) continue;
+      // find the emptiest-but-best-supported neighbour to receive it
+      let best = -1, bn = -1;
+      for (const [a, b] of nbr) {
+        const kk = (j + b) * G + (i + a); if (m[kk] >= 0.99) continue;
+        const [wx, wy] = toWorld(pc, i + a, j + b); if (pc.resting && wy > ANVIL_Y - 0.5) continue;
+        const c = count(kk); if (c > bn) { bn = c; best = kk; }
+      }
+      if (best < 0 || bn <= n) continue;
+      const give = Math.min(m[k], 1 - m[best]); m[best] += give; m[k] -= give;
+    }
+  }
+}
+// hot metal flows a little after each blow: a light local blur (mass-conserving) rounds off steps
+function soften(pc, wx, wy, radius, amt) {
+  const G = pc.G, m = pc.m, [ci, cj] = toLocal(pc, wx, wy), r = Math.ceil(radius / CELL);
+  const i0 = Math.max(1, Math.round(ci) - r), i1 = Math.min(G - 2, Math.round(ci) + r), j0 = Math.max(1, Math.round(cj) - r), j1 = Math.min(G - 2, Math.round(cj) + r);
+  const w = i1 - i0 + 1, tmp = new Float32Array(w * (j1 - j0 + 1));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    let sum = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) sum += m[(j + b) * G + i + a];
+    tmp[(j - j0) * w + i - i0] = sum / 9;
+  }
+  let before = 0, after = 0;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const k = j * G + i;
+    if (pc.resting) { const [, y] = toWorld(pc, i, j); if (y > ANVIL_Y - 0.5) continue; }
+    before += m[k]; m[k] = lerp(m[k], tmp[(j - j0) * w + i - i0], amt); after += m[k];
+  }
+  // tiny drift from the region border: scale back so no metal is made or lost
+  if (after > 0) { const f = before / after; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (pc.resting && toWorld(pc, i, j)[1] > ANVIL_Y - 0.5) continue; m[j * G + i] *= f; } }
+}
+// keep a piece that is standing on the anvil sitting on it after its shape changes
+function settle(pc) {
+  if (!pc.resting) return;
+  const lp = lowestPoint(pc); if (!lp) return;
+  const dy = ANVIL_Y - lp[1];
+  for (const p of groupOf(pc)) p.y += dy;
+}
+function tryRest(pc) {
+  const lp = lowestPoint(pc);
+  const onAnvil = state.tool !== 'grind' && lp && lp[0] >= ANVIL_L - 4 && lp[0] <= ANVIL_R + 4 && lp[1] > ANVIL_Y - 46 && lp[1] < ANVIL_Y + 30;
+  for (const p of groupOf(pc)) p.resting = !!onAnvil;
+  if (onAnvil) { settle(pc); sfx.hit(0.2, 0.25, true); }
 }
 
-/* ===================== Heat & movement ===================== */
-function pose(name) {
-  if (name === 'anvil') return { x: bar.tongsX, y: FACE_Y, sc: 1, rot: 0 };
-  if (name === 'furnace') {
-    const len = barLen() * UNIT;
-    const sc = Math.min(0.8, (MOUTH.w * 0.85 + 34) / len);
-    return { x: MOUTH.x + MOUTH.w + 34, y: MOUTH.y + MOUTH.h - 10, sc, rot: 0 };
-  }
-  return quenchPose;
-}
-function lerpPose(a, b, t) { return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), sc: lerp(a.sc, b.sc, t), rot: lerp(a.rot, b.rot, t) }; }
-function currentPose() {
-  if (bar.loc === 'moving') {
-    const t = ease(clamp(bar.move.t / bar.move.dur));
-    const p = lerpPose(bar.move.from, pose(bar.move.to), t);
-    p.y -= Math.sin(Math.PI * t) * 30;
-    return p;
-  }
-  if (bar.loc === 'quench') return quenchPose;
-  return pose(bar.loc);
-}
-function moveBar(to) {
-  if (bar.loc === 'moving') return;
-  if (to === 'furnace') { bar.mode = 'face'; state.heats++; }
-  bar.move = { from: currentPose(), to, t: 0, dur: 0.35 };
-  bar.loc = 'moving';
-  sfx.clink();
-  syncControls();
-}
-function pumpBellows() {
-  state.fire = Math.min(1, state.fire + C.bellowsBoost);
-  state.bellowsAnim = 1;
-  sfx.bellows();
-  for (let k = 0; k < 4; k++) spawnEmber();
-}
-function updateHeat(dt) {
-  const inF = bar.loc === 'furnace';
-  const pts = bar.loc === 'anvil' ? spine() : null;
-  for (let k = 0; k < NS(); k++) {
-    let t = bar.T[k];
-    if (inF) {
-      const deep = 0.75 + 0.45 * clamp(arcAt(k) / Math.max(1, barLen()));   // the tip end sits deepest
-      const maxT = Math.min(1, 0.72 + 0.3 * state.fire);
-      t += (maxT - t) * Math.min(1, C.heatRate * (0.35 + 0.65 * state.fire) * deep * dt);
-    } else if (bar.loc === 'quench' && bar.q > 0.55 && bar.q < 2) {
-      t -= t * Math.min(1, 8 * dt);
-    } else {
-      const thin = 6 / Math.max(1.5, Math.min(bar.th[k] * 1.2, bar.wd[k]));
-      let rate = C.coolRate * (0.6 + 0.4 * thin);
-      if (pts && bar.mode === 'face') { const mx = (pts[k][0] + pts[k + 1][0]) / 2, my = (pts[k][1] + pts[k + 1][1]) / 2; if (mx > FACE_L && mx < FACE_R && my >= FACE_Y - 3) rate *= 1 + C.anvilChill; }
-      t -= rate * (0.4 + t) * dt;
+/* ===================== Grindstone & saw ===================== */
+function updateGrind(dt) {
+  if (state.tool !== 'grind') return 0;
+  const BAND = 3;           // the stone only bites the skin that touches it
+  let touched = 0;
+  const done = new Set();
+  for (const pc of pieces) {
+    if (done.has(pc.group)) continue;
+    // a piece can't pass into the stone: push its group back out to the surface
+    let pen = 0;
+    for (const p of groupOf(pc)) eachCell(p, (i, j, k) => { if (p.m[k] < 0.5) return; const [wx, wy] = toWorld(p, i, j); pen = Math.max(pen, WHEEL.r - Math.hypot(wx - WHEEL.x, wy - WHEEL.y)); });
+    if (pen > BAND) {
+      const [cx, cy] = groupCenter(pc); let nx = cx - WHEEL.x, ny = cy - WHEEL.y; const L = Math.hypot(nx, ny) || 1;
+      for (const p of groupOf(pc)) { p.x += nx / L * (pen - BAND); p.y += ny / L * (pen - BAND); }
     }
-    bar.T[k] = Math.max(0, t);
+    done.add(pc.group);
   }
-  for (let k = 1; k < NS(); k++) { const f = (bar.T[k] - bar.T[k - 1]) * Math.min(0.25, 1.5 * dt); bar.T[k] -= f; bar.T[k - 1] += f; }
-}
-const avgT = () => bar.T.reduce((a, b) => a + b, 0) / NS();
-const maxT = () => Math.max(...bar.T);
-
-/* ===================== Quench ===================== */
-function startQuench() {
-  state.quenchArm = 0;
-  state.quenchT = avgT();
-  bar.q = 0; bar.qFrom = currentPose(); bar.loc = 'quench';
-  quenchPose = bar.qFrom;
-  hold = null;
-  syncControls();
-  sfx.clink();
-}
-function updateQuench(dt) {
-  bar.q += dt;
-  const q = bar.q, len = barLen() * UNIT;
-  const sc = Math.min(0.55, (BARREL.h * 1.1) / len);
-  const water = BARREL.y + 10;
-  const above = { x: BARREL.x + BARREL.w * 0.55 + len * sc * 0.5, y: water - 34, sc, rot: -1.0 };
-  const below = { x: above.x - 6, y: water + 30, sc, rot: -1.0 };
-  if (q < 0.45) { quenchPose = lerpPose(bar.qFrom, above, ease(q / 0.45)); quenchPose.y -= Math.sin(Math.PI * q / 0.45) * 30; }
-  else if (q < 0.7) {
-    quenchPose = lerpPose(above, below, ease((q - 0.45) / 0.25));
-    if (q > 0.55 && !bar.splashed) {
-      bar.splashed = true;
-      const s = clamp(state.quenchT / 0.8, 0.15, 1.2);
-      spawnSteam(BARREL.x + BARREL.w / 2, water, BARREL.w * 0.4, Math.round(60 * s), 1 + s);
-      for (let k = 0; k < 14; k++) parts.push({ type: 'drop', x: BARREL.x + BARREL.w / 2 + rand(-20, 20), y: water, vx: rand(-120, 120), vy: rand(-220, -60), life: 0, max: rand(0.4, 0.8) });
-      sfx.hiss(s); state.shake = 4 * s; vibrate(30);
-    }
-  } else if (q < 2.2) {
-    quenchPose = { ...below, y: below.y + Math.sin(q * 9) * 1.2 };
-    if (Math.random() < dt * 30 * clamp(state.quenchT * 1.5, 0.2, 1)) spawnSteam(BARREL.x + BARREL.w / 2, water, BARREL.w * 0.35, 1, 0.8);
-  } else {
-    bar.T.fill(0);
-    state.hardened = state.quenchT >= 0.35;
-    bar.splashed = false;
-    bar.loc = 'done';
-    enterWood();
+  for (const pc of pieces) {
+    let any = false;
+    eachCell(pc, (i, j, k) => {
+      const [wx, wy] = toWorld(pc, i, j);
+      const d = Math.hypot(wx - WHEEL.x, wy - WHEEL.y);
+      if (d > WHEEL.r || d < WHEEL.r - BAND - 1) return;
+      const take = Math.min(pc.m[k], C.grindRate * dt * (pc.kind === 'wood' ? 1.5 : 1));
+      pc.m[k] -= take; any = true; touched += take;
+      if (pc.kind === 'metal') pc.ground[k] = 1;
+    });
+    if (any) changed(pc);
   }
+  if (touched > 0.004) {
+    // sparks fly off the stone in the direction it spins
+    for (let n = 0; n < 3; n++) parts.push({ type: 'spark', x: WHEEL.x - WHEEL.r * 0.7 + rand(-6, 6), y: WHEEL.y - WHEEL.r * 0.7 + rand(-6, 6), vx: rand(-320, -120), vy: rand(-60, 160), life: 0, max: rand(0.2, 0.5), hot: true });
+    if (Math.random() < 0.3) vibrate(4);
+  }
+  return touched * 10;
 }
-
-/* ===================== Handle (woodwork) ===================== */
-const HN = 110;             // handle length in mm, one column per mm
-const handle = { r: new Float32Array(HN), smooth: new Float32Array(HN), oil: new Float32Array(HN), marks: new Float32Array(HN) };
-const HANDLE_KEYS = [[0, 12.5], [5, 11], [30, 12.6], [55, 13], [80, 11], [92, 10.8], [102, 13.5], [107, 13], [110, 9.5]];
-function handleTarget(u) {
-  let k = 0; while (k < HANDLE_KEYS.length - 2 && u > HANDLE_KEYS[k + 1][0]) k++;
-  const a = HANDLE_KEYS[k], b = HANDLE_KEYS[k + 1], t = clamp((u - a[0]) / (b[0] - a[0]));
-  return lerp(a[1], b[1], (1 - Math.cos(Math.PI * t)) / 2);
-}
-let BENCH = { x0: 30, cy: 300, hs: 3 };
-function benchLayout() { const hs = Math.min(3.1, 340 / HN); BENCH = { hs, x0: (LW - HN * hs) / 2, cy: Math.max(170, LH * 0.34) }; }
-function resetHandle() { handle.r.fill(16); handle.smooth.fill(0); handle.oil.fill(0); handle.marks.fill(0); }
-function carveScore() {
-  let cost = 0;
-  for (let u = 0; u < HN; u++) { const e = handle.r[u] - handleTarget(u + 0.5); cost += e > 0 ? Math.min(1, e / 3) : Math.min(1.5, -e / 1.5); }
-  return Math.round(100 * clamp(1 - cost / HN));
-}
-const avgArr = a => a.reduce((s, v) => s + v, 0) / a.length;
-
-function benchStroke(x, y, dist) {
-  const u0 = (x - BENCH.x0) / BENCH.hs;
-  if (u0 < -6 || u0 > HN + 6) return 0;
-  const wood = WOODS[state.wood];
+function sawBlade() { return { x0: saw.x - 62, x1: saw.x + 62, y: saw.y + 26 }; }
+function updateSaw(dt) {
+  if (state.tool !== 'saw') return 0;
+  const tx = saw.held ? saw.fx - saw.offX : 300, ty = saw.held ? saw.fy - saw.offY : FIRE.y - 100;
+  const nx = lerp(saw.x, tx, Math.min(1, dt * 22));
+  let ny = lerp(saw.y, ty, Math.min(1, dt * 22));
+  const blade = { x0: nx - 62, x1: nx + 62, y: ny + 26 };
   let work = 0;
-  if (state.phase === 'carve') {
-    const d = Math.abs(y - BENCH.cy) / BENCH.hs;
-    for (let u = Math.round(u0 - 3); u <= Math.round(u0 + 3); u++) {
-      if (u < 0 || u >= HN) continue;
-      const r = handle.r[u];
-      if (r <= d || r <= 5) continue;
-      const f = 1 - Math.abs(u - u0) / 4;
-      const cut = Math.min(r - Math.max(d, 5), dist / BENCH.hs * C.carveRate * wood.soft * Math.max(0, f));
-      if (cut <= 0) continue;
-      handle.r[u] = r - cut; handle.marks[u] = 1; handle.smooth[u] = 0; work += cut;
+  for (const pc of pieces) {
+    if (pc.kind !== 'wood') continue;
+    // the cut runs straight down through the wood at the point the saw first bit
+    if (!pc.cut) {
+      if (!saw.held || saw.needLift) continue;
+      let hitY = null;
+      for (let y = Math.min(saw.y + 26, blade.y) - 2; y <= Math.max(saw.y + 26, blade.y) + 2; y += 1) if (massAt(pc, nx, y) > 0.5) { hitY = y; break; }
+      if (hitY === null) continue;
+      pc.cut = { wx: nx, depth: 0 };
     }
-    if (work > 0.05 && Math.random() < work * 3) {
-      parts.push({ type: 'shaving', x, y: BENCH.cy - Math.sign(BENCH.cy - y || 1) * 0 + (y < BENCH.cy ? -1 : 1) * Math.min(Math.abs(y - BENCH.cy), 50), vx: rand(-40, 40), vy: rand(-120, -40), life: 0, max: rand(0.8, 1.4), r: rand(4, 8), rot: rand(0, 6), col: wood.base });
-    }
-  } else if (state.phase === 'sand') {
-    const ceil = [0.55, 0.85, 1][state.grit], rate = [1, 0.7, 0.5][state.grit] * C.sandRate;
-    const prevCeil = [0, 0.55, 0.85][state.grit];
-    for (let u = Math.round(u0 - 10); u <= Math.round(u0 + 10); u++) {
-      if (u < 0 || u >= HN) continue;
-      if (Math.abs(y - BENCH.cy) > handle.r[u] * BENCH.hs + 12) continue;
-      const s = handle.smooth[u];
-      if (s >= ceil) continue;
-      const slow = s < prevCeil - 0.05 ? 0.3 : 1;   // fine grit struggles on rough wood
-      const add = Math.min(ceil - s, dist * rate * slow);
-      handle.smooth[u] = s + add; handle.marks[u] = Math.max(0, handle.marks[u] - add * 1.6);
-      work += add;
-    }
-    if (work > 0 && Math.random() < 0.5) parts.push({ type: 'dust', x: x + rand(-20, 20), y: y + rand(-6, 6), vx: rand(-30, 30), vy: rand(-30, 10), life: 0, max: rand(0.5, 1.1), col: wood.base });
-  } else if (state.phase === 'oil') {
-    for (let u = Math.round(u0 - 12); u <= Math.round(u0 + 12); u++) {
-      if (u < 0 || u >= HN) continue;
-      if (Math.abs(y - BENCH.cy) > handle.r[u] * BENCH.hs + 14) continue;
-      const add = Math.min(1 - handle.oil[u], dist * C.oilRate);
-      handle.oil[u] += add; work += add;
+    const cx = pc.cut.wx;
+    if (cx < blade.x0 || cx > blade.x1) continue;
+    // where the wood is at the cut line: top & bottom
+    let top = 1e9, bot = -1e9;
+    for (let y = blade.y - 60; y < blade.y + 80; y += 1) if (massAt(pc, cx, y) > 0.5) { top = Math.min(top, y); bot = Math.max(bot, y); }
+    if (bot < top) { pc.cut = null; continue; }
+    const cutY = top + pc.cut.depth * (bot - top + 2);
+    if (ny + 26 > cutY) {
+      ny = cutY - 26;          // the blade rests in the kerf
+      const stroke = Math.abs(nx - saw.x);
+      pc.cut.depth += stroke * C.sawRate;
+      work += stroke;
+      if (stroke > 0.5 && Math.random() < 0.4) parts.push({ type: 'dust', x: cx + rand(-3, 3), y: cutY + rand(0, 4), vx: rand(-30, 30), vy: rand(10, 60), life: 0, max: rand(0.5, 1), col: '#d8b98a' });
+      if (pc.cut.depth >= 1) { splitPiece(pc, cx); saw.needLift = true; saw.liftY = top - 4; break; }
     }
   }
+  if (saw.needLift && (!saw.held || ny + 26 < saw.liftY - 6)) saw.needLift = false;
+  saw.vx = (nx - saw.x) / Math.max(dt, 1e-3);
+  saw.x = nx; saw.y = ny;
   return work;
 }
-
-function enterWood() {
-  state.phase = 'wood';
-  resetHandle(); benchLayout();
-  parts = parts.filter(p => p.type === 'steam');
-  syncControls();
-  showSheet('Choose the handle wood', 'The blade is hardened and cooling. Now the handle. Pick a blank to carve.',
-    Object.entries(WOODS).map(([id, w]) => ({ label: w.name, alt: true, fn: () => { state.wood = id; sfx.clink(); enterCarve(); } })), null);
-}
-function enterCarve() {
-  state.phase = 'carve';
-  showSheet('Carve the grip', `Drag the drawknife along the wood where you want the surface to be. Follow the dashed line. ${WOODS[state.wood].name} is ${WOODS[state.wood].note}.`,
-    [{ label: 'Done carving', fn: enterSand }], () => `Shape match ${carveScore()}%`, () => carveScore() / 100);
-}
-function enterSand() {
-  state.phase = 'sand'; state.grit = 0;
-  const gritBtns = () => [
-    { label: '80 grit', alt: state.grit !== 0, fn: () => { state.grit = 0; enterSandRefresh(); } },
-    { label: '180', alt: state.grit !== 1, fn: () => { state.grit = 1; enterSandRefresh(); } },
-    { label: '320', alt: state.grit !== 2, fn: () => { state.grit = 2; enterSandRefresh(); } },
-    { label: 'Done', fn: enterOil },
-  ];
-  window.enterSandRefresh = () => showSheet('Sand it smooth', 'Scrub back and forth along the handle. Work through the grits in order: 80 takes off the knife marks, 180 smooths, 320 polishes.',
-    gritBtns(), () => `Smoothness ${Math.round(avgArr(handle.smooth) * 100)}%  ·  ${[80, 180, 320][state.grit]} grit`, () => avgArr(handle.smooth));
-  window.enterSandRefresh();
-}
-function enterOil() {
-  state.phase = 'oil';
-  showSheet('Oil the wood', 'Wipe the rag along the handle until the grain darkens all over.',
-    [{ label: 'Done oiling', fn: enterFit }], () => `Oiled ${Math.round(avgArr(handle.oil) * 100)}%`, () => avgArr(handle.oil));
-}
-function enterFit() {
-  state.phase = 'fit'; state.fitT = 0; state.fitStage = 'swing'; state.rivets = 0;
-  showSheet('Fit the handle', 'Tap when the handle lines up straight with the blade.', [], null);
-}
-function fitTap() {
-  if (state.fitStage === 'swing' && state.fitT > 0.5) {
-    state.fitStage = 'rivet';
-    state.fitScore = Math.round(100 * clamp(1 - Math.max(0, Math.abs(state.fitAngle) - 0.02) / 0.25));
-    sfx.clink();
-    document.getElementById('sText').textContent = state.fitScore > 85 ? 'Snug and straight. Tap three times to peen the rivets.' : 'A little crooked. Tap three times to peen the rivets.';
-  } else if (state.fitStage === 'rivet') {
-    state.rivets++;
-    const p = rivetScreen(state.rivets - 1);
-    sfx.hit(0.15, 0.6, true); spawnSparks(p.x, p.y, 6, false); state.shake = 2.5; vibrate(12);
-    if (state.rivets >= 3) { state.fitStage = 'done'; setTimeout(showGrade, 600); }
-  }
+function splitPiece(pc, wx) {
+  // a straight vertical cut at screen x: everything left of it becomes a new piece
+  const G = pc.G, np = makePiece(pc.kind, 1, 1, pc.x, pc.y, G);
+  np.m.fill(0); np.ang = pc.ang; np.T = pc.T; np.group = np.id;
+  eachCell(pc, (i, j, k) => { const [x] = toWorld(pc, i, j); if (x < wx) { np.m[k] = pc.m[k]; pc.m[k] = 0; } });
+  pc.cut = null; changed(pc); changed(np);
+  // nudge the halves apart
+  for (const p of groupOf(np)) p.x -= 6;
+  pc.resting = false; np.resting = false;
+  sfx.crackWood(); say('Cut through', wx, saw.y - 20, '#ffe2b0');
+  state.selected = np;
 }
 
-/* ===================== Grading ===================== */
-function bladeScore() {
-  const end = Math.max(BLADE_END, barLen());
-  let err = 0, n = 0;
-  for (let a = 1; a < end; a += 2) {
-    const t = target(a), s = sampleAt(a);
-    const e = 0.55 * Math.abs(s.wd - t.wd) / Math.max(t.wd, 6) + 0.45 * Math.abs(s.th - t.th) / Math.max(t.th, 2.5);
-    err += Math.min(1, e); n++;
+/* ===================== Rivets ===================== */
+function placeRivet(px, py) {
+  if (state.stock.rivet <= 0) { say('No rivets left', px, py - 24); return; }
+  const under = pieces.filter(p => massAt(p, px, py) > 0.5);
+  if (under.length < 2) { say('A rivet needs two pieces overlapping here', px, py - 24); sfx.clink(); return; }
+  state.stock.rivet--;
+  const a = under[0];
+  rivets.push({ pc: a, loc: toLocal(a, px, py) });
+  const g = a.group; for (const p of under) for (const q of groupOf(p)) q.group = g;
+  sfx.hit(0.15, 0.7, true); spawnSparks(px, py, 6, false); state.shake = 2.5; vibrate(14);
+  say('Riveted', px, py - 24, '#ffe2b0');
+  syncTray();
+}
+function rivetWorld(r) { const pc = r.pc; return toWorld(pc, r.loc[0], r.loc[1]); }
+
+/* ===================== Accuracy against the chalk drawing ===================== */
+function accuracy() {
+  let inter = 0, uni = 0, bladeMetal = 0, bladeAll = 0, gripWood = 0, gripAll = 0;
+  const step = 2;
+  for (let y = BOARD.y; y < BOARD.y + BOARD.h; y += step) for (let x = BOARD.x; x < BOARD.x + BOARD.w; x += step) {
+    let metal = false, wood = false;
+    for (const pc of pieces) if (massAt(pc, x, y) > 0.5) { if (pc.kind === 'metal') metal = true; else wood = true; }
+    const b = inBlade(x, y), g = inGrip(x, y), covered = metal || wood, tgt = b || g;
+    if (covered && tgt) inter++;
+    if (covered || tgt) uni++;
+    if (b) { bladeAll++; if (metal) bladeMetal++; }
+    if (g) { gripAll++; if (wood) gripWood++; }
   }
-  return Math.round(100 * Math.pow(clamp(1 - err / n), 1.2));
+  return { acc: uni ? inter / uni : 0, blade: bladeAll ? bladeMetal / bladeAll : 0, grip: gripAll ? gripWood / gripAll : 0 };
 }
-function curveScore() {
-  const tgt = state.order === 'curved' ? CURVE_TARGET : 0;
-  const e = bar.bE.reduce((a, b) => a + b, 0), f = Math.abs(bar.bF.reduce((a, b) => a + b, 0));
-  return Math.round(100 * clamp(1 - Math.abs(e - tgt) / 0.4) * clamp(1 - f / 0.35));
-}
-const TIERS = [
-  [85, 5, 'Masterwork', 'It balances on one finger and the edge catches the light. This one goes above the hearth.'],
-  [72, 4, 'Fine work', 'True lines and a warm grip. Any traveller would be glad to carry it.'],
-  [58, 3, 'Sturdy', 'A little rough in places, but it will serve for years.'],
-  [42, 2, 'Rough', 'It does the job, mostly. The next one will be better.'],
-  [0, 1, 'Scrap', 'Back in the coal bin. Every smith makes a few of these.'],
-];
-function showGrade() {
-  state.phase = 'graded';
-  hideSheet();
-  const parts_ = [
-    ['Blade shape', bladeScore(), 50],
-    [state.order === 'curved' ? 'Curve' : 'Straightness', curveScore(), 15],
-    ['Quench', state.hardened ? 100 : 40, 10],
-    ['Grip shape', carveScore(), 10],
-    ['Finish', Math.round(avgArr(handle.smooth) * 100), 7],
-    ['Oil', Math.round(avgArr(handle.oil) * 100), 3],
-    ['Fit', state.fitScore, 5],
-  ];
-  const crackPen = Math.min(40, state.cracks * 8);
-  const total = Math.max(0, Math.round(parts_.reduce((s, p) => s + p[1] * p[2] / 100, 0) - crackPen));
-  const tier = TIERS.find(t => total >= t[0]);
-  document.getElementById('gOrder').textContent = state.order === 'curved' ? 'Commission · curved dagger' : 'Commission · straight dagger';
-  document.getElementById('gStars').innerHTML = [1, 2, 3, 4, 5].map(k => `<span class="${k <= tier[1] ? '' : 'off'}">★</span>`).join('');
-  document.getElementById('gTitle').textContent = tier[2];
-  document.getElementById('gFlavor').textContent = tier[3];
-  document.getElementById('gTable').innerHTML = parts_.map(p => `<tr><td>${p[0]}</td><td class="v">${p[1]}%</td></tr>`).join('') +
-    `<tr><td>Cracks</td><td class="v ${state.cracks ? 'bad' : ''}">${state.cracks ? state.cracks + ' (−' + crackPen + ')' : 'none'}</td></tr>` +
-    `<tr><td><b>Score</b></td><td class="v"><b>${total} / 100</b></td></tr>` +
-    `<tr><td>Strikes · heats</td><td class="v">${state.strikes} · ${state.heats}</td></tr>`;
-  document.getElementById('grade').classList.remove('hidden');
-  sfx.chime(tier[1]);
+function onBoard(pc) { const lp = lowestPoint(pc); if (!lp) return false; let n = 0, inside = 0; eachCell(pc, (i, j, k) => { if (pc.m[k] < 0.5) return; n++; const [x, y] = toWorld(pc, i, j); if (x > BOARD.x && x < BOARD.x + BOARD.w && y > BOARD.y && y < BOARD.y + BOARD.h) inside++; }); return n > 0 && inside / n > 0.6; }
+function edgeSharpness() {
+  let g = 0; for (const pc of pieces) if (pc.kind === 'metal') for (let k = 0; k < pc.ground.length; k++) if (pc.ground[k] && pc.m[k] < 0.5) g++;
+  return clamp(g / 90);
 }
 
 /* ===================== UI glue ===================== */
-const ctrl = { furnace: document.getElementById('bFurnace'), turn: document.getElementById('bTurn'), horn: document.getElementById('bHorn'), quench: document.getElementById('bQuench') };
-function syncControls() {
-  const forging = state.phase === 'forge';
-  document.getElementById('controls').classList.toggle('hidden', !forging);
-  if (!forging) return;
-  const busy = bar.loc === 'moving' || bar.loc === 'quench';
-  ctrl.furnace.textContent = bar.loc === 'furnace' ? 'Pump bellows' : 'Furnace';
-  ctrl.turn.textContent = bar.loc === 'furnace' ? 'To anvil' : bar.orient === 'flat' ? 'Turn ¼' : 'Turn flat';
-  ctrl.turn.className = bar.loc === 'furnace' ? '' : 'alt';
-  ctrl.horn.textContent = bar.mode === 'face' ? 'Horn' : 'Face';
-  ctrl.horn.disabled = bar.loc !== 'anvil';
-  ctrl.quench.textContent = state.quenchArm > 0 ? 'Confirm' : 'Quench';
-  ctrl.quench.className = state.quenchArm > 0 ? 'armed' : 'alt';
-  for (const b of Object.values(ctrl)) b.disabled = b.disabled || busy;
-  if (!busy) { ctrl.furnace.disabled = false; ctrl.turn.disabled = false; ctrl.quench.disabled = false; }
+const trayEl = document.getElementById('tray');
+function syncTray() {
+  document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === state.tool));
+  document.getElementById('nIngot').textContent = state.stock.ingot;
+  document.getElementById('nBranch').textContent = state.stock.branch;
+  document.getElementById('nRivet').textContent = state.stock.rivet;
 }
-ctrl.furnace.addEventListener('click', () => { sfx.unlock(); if (bar.loc === 'furnace') pumpBellows(); else if (bar.loc === 'anvil') { moveBar('furnace'); pumpBellows(); } });
-ctrl.turn.addEventListener('click', () => {
-  sfx.unlock();
-  if (bar.loc === 'furnace') { moveBar('anvil'); return; }
-  if (bar.loc !== 'anvil') return;
-  bar.orient = bar.orient === 'flat' ? 'edge' : 'flat'; sfx.clink();
-  say(bar.orient === 'flat' ? 'Flat: working the thickness' : 'On edge: working the width', LW / 2, HUD_H + 30);
-  syncControls();
+document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => {
+  sfx.unlock(); state.tool = b.dataset.tool; sfx.clink();
+  if (state.tool === 'grind') for (const p of pieces) p.resting = false;
+  say({ hammer: 'Hammer: swing it down onto hot metal', ball: 'Ball-peen: small face for fine shaping', saw: 'Saw: drag it back and forth across wood', grind: 'Grindstone: press metal against the wheel', rivet: 'Rivets: tap where two pieces overlap' }[state.tool], LW / 2, FIRE.y + FIRE.h + 44);
+  syncTray();
+}));
+document.getElementById('bIngot').addEventListener('click', () => { sfx.unlock(); spawn('ingot'); });
+document.getElementById('bBranch').addEventListener('click', () => { sfx.unlock(); spawn('branch'); });
+document.getElementById('bMirror').addEventListener('click', () => {
+  const pc = state.selected; if (!pc) return;
+  const G = pc.G;
+  for (const arr of [pc.m, pc.ground]) for (let j = 0; j < G; j++) for (let i = 0; i < G / 2; i++) { const a = j * G + i, b = j * G + G - 1 - i; const t = arr[a]; arr[a] = arr[b]; arr[b] = t; }
+  changed(pc); settle(pc); sfx.clink();
 });
-ctrl.horn.addEventListener('click', () => {
+document.getElementById('bDone').addEventListener('click', () => {
   sfx.unlock();
-  if (bar.loc !== 'anvil') return;
-  bar.mode = bar.mode === 'face' ? 'horn' : 'face'; sfx.clink();
-  say(bar.mode === 'horn' ? (state.order === 'curved' && bar.orient === 'flat' ? 'Turn it on edge to curve the blade' : 'Strike past where it rests to curve it') : 'Back on the face', LW / 2, HUD_H + 30);
-  syncControls();
+  const onB = pieces.filter(onBoard);
+  if (!onB.length) { say('Lay your work on the chalk drawing first', LW / 2, FIRE.y + FIRE.h + 44); return; }
+  const groups = new Set(onB.map(p => p.group));
+  if (groups.size > 1) { say('The pieces must be riveted into one', LW / 2, FIRE.y + FIRE.h + 44); return; }
+  showGrade();
 });
-ctrl.quench.addEventListener('click', () => {
-  sfx.unlock();
-  if (bar.loc === 'moving' || bar.loc === 'quench') return;
-  if (state.quenchArm > 0) startQuench();
-  else { state.quenchArm = 2.5; sfx.drip(); syncControls(); }
-});
-
-const sheet = document.getElementById('sheet');
-let sheetMeter = null, sheetFill = null;
-function showSheet(title, text, buttons, meterFn, fillFn) {
-  document.getElementById('sTitle').textContent = title;
-  document.getElementById('sText').textContent = text;
-  const row = document.getElementById('sRow'); row.innerHTML = '';
-  for (const b of buttons) { const el = document.createElement('button'); el.textContent = b.label; if (b.alt) el.className = 'alt'; el.addEventListener('click', () => { sfx.unlock(); b.fn(); }); row.appendChild(el); }
-  row.classList.toggle('hidden', !buttons.length);
-  sheetMeter = meterFn; sheetFill = fillFn;
-  document.getElementById('sMeterWrap').classList.toggle('hidden', !meterFn);
-  sheet.classList.remove('hidden');
-}
-function hideSheet() { sheet.classList.add('hidden'); }
-
-function say(text, x, y, col = '#ebe2d5') { floats.push({ text, x: clamp(x, 80, LW - 80), y, t: 1.3, col }); }
+document.getElementById('bRestart').addEventListener('click', () => { sfx.unlock(); newJob(); });
+function say(text, x, y, col = '#ebe2d5') { floats.push({ text, x: clamp(x, 90, LW - 90), y, t: 1.6, col }); }
 function vibrate(ms) { if (C.haptics && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} }
+
+const TIERS = [[0.9, 5, 'Masterwork'], [0.8, 4, 'Fine work'], [0.7, 3, 'Good enough'], [0.5, 2, 'Rough'], [0, 1, 'Not accepted']];
+function showGrade() {
+  const a = accuracy(), edge = edgeSharpness();
+  const score = a.acc * 0.8 + edge * 0.2;
+  const tier = TIERS.find(t => score >= t[0] * (t[0] >= 0.7 ? 1 : 1));
+  const accepted = a.acc >= C.accuracyNeeded && a.blade > 0.6 && a.grip > 0.5;
+  state.phase = 'graded';
+  document.getElementById('gStars').innerHTML = [1, 2, 3, 4, 5].map(k => `<span class="${k <= (accepted ? tier[1] : 1) ? '' : 'off'}">★</span>`).join('');
+  document.getElementById('gTitle').textContent = accepted ? tier[2] : 'Not accepted';
+  document.getElementById('gFlavor').textContent = accepted ? 'The customer turns it in the light and nods.' : `The customer needs ${Math.round(C.accuracyNeeded * 100)}% accuracy, a metal blade and a wooden grip.`;
+  document.getElementById('gTable').innerHTML = `
+    <tr><td>Accuracy</td><td class="v">${Math.round(a.acc * 100)}% <span class="dim">(needs ${Math.round(C.accuracyNeeded * 100)}%)</span></td></tr>
+    <tr><td>Blade in metal</td><td class="v">${Math.round(a.blade * 100)}%</td></tr>
+    <tr><td>Grip in wood</td><td class="v">${Math.round(a.grip * 100)}%</td></tr>
+    <tr><td>Edge ground</td><td class="v">${Math.round(edge * 100)}%</td></tr>
+    <tr><td>Hammer blows</td><td class="v">${state.strikes}</td></tr>`;
+  document.getElementById('grade').classList.remove('hidden');
+  sfx.chime(accepted ? tier[1] : 1);
+}
 
 /* ===================== Input ===================== */
 function toLogical(e) { return { x: (e.clientX - OFFX) / SCALE, y: e.clientY / SCALE }; }
-const inRect = (p, r, pad = 0) => p.x >= r.x - pad && p.x <= r.x + r.w + pad && p.y >= r.y - pad && p.y <= r.y + r.h + pad;
-let benchPtr = null;
+const ptrs = new Map();   // pointerId -> {role, ...}
+function knobPos(pc) {
+  let minY = 1e9, cx = 0, n = 0;
+  for (const p of groupOf(pc)) eachCell(p, (i, j, k) => { if (p.m[k] < 0.5) return; const [x, y] = toWorld(p, i, j); cx += x; n++; if (y < minY) minY = y; });
+  return n ? { x: cx / n, y: minY - 26, pivotY: 0 } : null;
+}
+function groupCenter(pc) { let cx = 0, cy = 0, n = 0; for (const p of groupOf(pc)) eachCell(p, (i, j, k) => { if (p.m[k] < 0.5) return; const [x, y] = toWorld(p, i, j); cx += x; cy += y; n++; }); return n ? [cx / n, cy / n] : [pc.x, pc.y]; }
+function rotateGroup(pc, da, pivot) {
+  const c = Math.cos(da), s = Math.sin(da);
+  for (const p of groupOf(pc)) { const dx = p.x - pivot[0], dy = p.y - pivot[1]; p.x = pivot[0] + dx * c - dy * s; p.y = pivot[1] + dx * s + dy * c; p.ang += da; }
+}
+function hammerHit(p) {
+  const info = hammerInfo(), a = hammerAngle();
+  // the whole hammer is grabbable: head or anywhere along the handle
+  for (let t = 0; t <= 1; t += 0.1) {
+    const hx = hm.x + Math.cos(a) * 100 * info.head * t, hy = hm.y + Math.sin(a) * 100 * info.head * t;
+    if (Math.hypot(p.x - hx, p.y - hy) < 26) return true;
+  }
+  return false;
+}
 canvas.addEventListener('pointerdown', e => {
   e.preventDefault(); sfx.unlock();
-  const p = toLogical(e);
-  if (state.phase === 'graded' && state.view) { state.view = false; document.getElementById('grade').classList.remove('hidden'); return; }
-  if (state.phase === 'forge') {
-    if (bar.loc === 'furnace') { if (inRect(p, F, 10)) pumpBellows(); else if (p.y > FACE_Y - 60 && p.y < SCENE_BOT) moveBar('anvil'); return; }
-    if (bar.loc !== 'anvil' || anim) return;
-    if (inRect(p, F, 6)) { moveBar('furnace'); pumpBellows(); return; }
-    if (inRect(p, BARREL, 6)) { if (state.quenchArm > 0) startQuench(); else { state.quenchArm = 2.5; sfx.drip(); syncControls(); } return; }
-    const seg = nearestSeg(p.x, p.y);
-    if (seg.k < 0) return;
-    hold = { k: seg.k, t: 0, x: p.x, y: p.y, lastX: p.x, sliding: seg.d > 46, id: e.pointerId };
-    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-  } else if (state.phase === 'carve' || state.phase === 'sand' || state.phase === 'oil') {
-    benchPtr = { id: e.pointerId, x: p.x, y: p.y, speed: 0 };
-    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-  } else if (state.phase === 'fit') fitTap();
+  if (state.phase !== 'work') return;
+  const p = toLogical(e), sel = state.selected;
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  // rotate knob
+  if (sel && pieces.includes(sel)) { const kp = knobPos(sel); if (kp && Math.hypot(p.x - kp.x, p.y - kp.y) < 22) { const piv = groupCenter(sel); ptrs.set(e.pointerId, { role: 'rotate', pc: sel, piv, a0: Math.atan2(p.y - piv[1], p.x - piv[0]) }); return; } }
+  if ((state.tool === 'hammer' || state.tool === 'ball') && !hm.held && hammerHit(p)) {
+    hm.held = true; hm.id = e.pointerId; hm.fx = p.x; hm.fy = p.y; hm.offX = p.x - hm.x; hm.offY = p.y - hm.y;
+    ptrs.set(e.pointerId, { role: 'hammer' }); return;
+  }
+  if (state.tool === 'saw' && !saw.held && p.x > saw.x - 70 && p.x < saw.x + 70 && p.y > saw.y - 34 && p.y < saw.y + 30) {
+    saw.held = true; saw.id = e.pointerId; saw.fx = p.x; saw.fy = p.y; saw.offX = p.x - saw.x; saw.offY = p.y - saw.y;
+    ptrs.set(e.pointerId, { role: 'saw' }); return;
+  }
+  if (state.tool === 'rivet') { placeRivet(p.x, p.y); return; }
+  // pieces: topmost first
+  for (let n = pieces.length - 1; n >= 0; n--) {
+    const pc = pieces[n];
+    if (massAt(pc, p.x, p.y) > 0.4) {
+      // second finger on the same piece twists it
+      const other = [...ptrs.values()].find(v => v.role === 'drag' && v.pc.group === pc.group);
+      if (other) { const piv = groupCenter(pc); ptrs.set(e.pointerId, { role: 'twist', pc, piv, a0: Math.atan2(p.y - piv[1], p.x - piv[0]) }); return; }
+      state.selected = pc;
+      const g = groupOf(pc); pieces = pieces.filter(q => !g.includes(q)).concat(g);  // bring to front
+      for (const q of g) q.resting = false;
+      ptrs.set(e.pointerId, { role: e.button === 2 ? 'twist' : 'drag', pc, last: p, piv: groupCenter(pc), a0: Math.atan2(p.y - pc.y, p.x - pc.x) });
+      sfx.clink(); return;
+    }
+  }
+  state.selected = null;
 }, { passive: false });
 canvas.addEventListener('pointermove', e => {
+  const r = ptrs.get(e.pointerId); if (!r) return;
   const p = toLogical(e);
-  if (hold && e.pointerId === hold.id) {
-    if (!hold.sliding && Math.abs(p.x - hold.x) > 14) { hold.sliding = true; }
-    if (hold.sliding) {
-      const maxX = FACE_L + barLen() * UNIT + 40;
-      bar.tongsX = clamp(bar.tongsX + (p.x - hold.lastX), FACE_L + 30, maxX);
-    }
-    hold.lastX = p.x;
-  }
-  if (benchPtr && e.pointerId === benchPtr.id) {
-    const d = Math.hypot(p.x - benchPtr.x, p.y - benchPtr.y);
-    benchStroke(p.x, p.y, d);
-    benchPtr.speed = lerp(benchPtr.speed, d, 0.5);
-    benchPtr.x = p.x; benchPtr.y = p.y;
+  if (r.role === 'hammer') { hm.fx = p.x; hm.fy = p.y; }
+  else if (r.role === 'saw') { saw.fx = p.x; saw.fy = p.y; }
+  else if (r.role === 'drag') { const dx = p.x - r.last.x, dy = p.y - r.last.y; for (const q of groupOf(r.pc)) { q.x += dx; q.y += dy; } r.last = p; }
+  else if (r.role === 'rotate' || r.role === 'twist') {
+    const piv = r.role === 'twist' ? groupCenter(r.pc) : r.piv;
+    const a = Math.atan2(p.y - piv[1], p.x - piv[0]); let da = a - r.a0; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+    rotateGroup(r.pc, da, piv); r.a0 = a;
   }
 });
 function endPtr(e) {
-  if (hold && e.pointerId === hold.id) {
-    if (!hold.sliding) anim = { t: 0, k: hold.k, tier: tierNow(hold.t) };
-    hold = null;
-  }
-  if (benchPtr && e.pointerId === benchPtr.id) benchPtr = null;
+  const r = ptrs.get(e.pointerId); ptrs.delete(e.pointerId);
+  if (!r) return;
+  if (r.role === 'hammer') hm.held = false;
+  if (r.role === 'saw') saw.held = false;
+  if (r.role === 'drag' || r.role === 'rotate') { tryRest(r.pc); for (const q of groupOf(r.pc)) changed(q); }
 }
 canvas.addEventListener('pointerup', endPtr);
-canvas.addEventListener('pointercancel', e => { hold = null; benchPtr = null; });
+canvas.addEventListener('pointercancel', endPtr);
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 /* ===================== Particles ===================== */
 function spawnSparks(x, y, n, hot) {
-  for (let k = 0; k < n; k++) {
-    const a = -Math.PI / 2 + rand(-1.4, 1.4), sp = rand(90, 340);
-    parts.push({ type: 'spark', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: rand(0.2, 0.55), hot });
-  }
-  if (hot) for (let k = 0; k < 6; k++) parts.push({ type: 'scale', x, y, vx: rand(-90, 90), vy: rand(-60, 10), life: 0, max: rand(0.4, 0.8) });
+  for (let k = 0; k < n; k++) { const a = -Math.PI / 2 + rand(-1.5, 1.5), sp = rand(90, 340); parts.push({ type: 'spark', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, max: rand(0.2, 0.55), hot }); }
+  if (hot) for (let k = 0; k < 5; k++) parts.push({ type: 'scale', x, y, vx: rand(-90, 90), vy: rand(-60, 10), life: 0, max: rand(0.4, 0.8) });
 }
-function spawnSteam(x, y, spread, n, strength) {
-  for (let k = 0; k < n; k++) parts.push({ type: 'steam', x: x + rand(-spread, spread), y, vx: rand(-25, 25), vy: -rand(40, 120) * strength, life: 0, max: rand(0.9, 2), r: rand(6, 14), grow: rand(14, 30) });
-}
-function spawnEmber() { parts.push({ type: 'ember', x: MOUTH.x + rand(0.2, 0.8) * MOUTH.w, y: MOUTH.y + MOUTH.h * 0.4, vx: rand(-12, 12), vy: -rand(30, 70), life: 0, max: rand(1, 2), r: rand(0.8, 1.8) }); }
 
 /* ===================== Audio ===================== */
 const sfx = (() => {
-  let ac = null, master, noise, brown, fireGain, fireFilter, rubGain, rubFilter;
+  let ac = null, master, noise, brown, fireGain, rubGain, rubFilter;
   function unlock() {
     if (!ac) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -1040,10 +993,9 @@ const sfx = (() => {
       const b = brown.getChannelData(0); let last = 0;
       for (let i = 0; i < b.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; b[i] = last * 3.5; }
       const src = ac.createBufferSource(); src.buffer = brown; src.loop = true;
-      fireFilter = ac.createBiquadFilter(); fireFilter.type = 'lowpass'; fireFilter.frequency.value = 500;
-      fireGain = ac.createGain(); fireGain.gain.value = 0;
-      src.connect(fireFilter); fireFilter.connect(fireGain); fireGain.connect(master); src.start();
-      // carving / sanding / wiping: one rubbing noise, shaped per tool
+      const ff = ac.createBiquadFilter(); ff.type = 'lowpass'; ff.frequency.value = 650;
+      fireGain = ac.createGain(); fireGain.gain.value = 0.06;
+      src.connect(ff); ff.connect(fireGain); fireGain.connect(master); src.start();
       const rs = ac.createBufferSource(); rs.buffer = noise; rs.loop = true;
       rubFilter = ac.createBiquadFilter(); rubFilter.type = 'bandpass'; rubFilter.Q.value = 0.9; rubFilter.frequency.value = 1500;
       rubGain = ac.createGain(); rubGain.gain.value = 0;
@@ -1053,578 +1005,259 @@ const sfx = (() => {
   }
   const ok = () => ac && ac.state === 'running';
   function env(g, t, peak, attack, decay) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay); }
-  function burst(t, dur, type, freq, q, peak) {
-    const s = ac.createBufferSource(); s.buffer = noise; const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; if (q) f.Q.value = q;
-    const g = ac.createGain(); env(g, t, peak, 0.002, dur); s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random() * 0.5, dur + 0.05); return f;
-  }
+  function burst(t, dur, type, freq, q, peak) { const s = ac.createBufferSource(); s.buffer = noise; const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; if (q) f.Q.value = q; const g = ac.createGain(); env(g, t, peak, 0.002, dur); s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random() * 0.5, dur + 0.05); return f; }
   function tone(t, freq, peak, decay) { const o = ac.createOscillator(); o.frequency.value = freq; const g = ac.createGain(); env(g, t, peak, 0.002, decay); o.connect(g); g.connect(master); o.start(t); o.stop(t + decay + 0.05); return o; }
   return {
     unlock,
-    // soft: 0 cold/hard ring .. 1 hot thud; weight: blow strength
     hit(soft, weight, anvilOnly) {
       if (!ok()) return;
       const t = ac.currentTime + 0.002, w = clamp(weight, 0.2, 1.4);
       burst(t, 0.05 + soft * 0.04, 'lowpass', 1400 + (1 - soft) * 6500, 0.7, 0.25 + 0.35 * w);
-      if (!anvilOnly) {
-        const o = ac.createOscillator(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.14);
-        const g = ac.createGain(); env(g, t, 0.15 + 0.5 * soft * w, 0.003, 0.18); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.25);
-      }
+      if (!anvilOnly) { const o = ac.createOscillator(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.14); const g = ac.createGain(); env(g, t, 0.15 + 0.5 * soft * w, 0.003, 0.18); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.25); }
       const base = (anvilOnly ? 1150 : 430 + (1 - soft) * 650) * rand(0.98, 1.02);
       [1, 2.71, 4.53, 6.98].forEach((r, k) => tone(t, base * r, [0.18, 0.1, 0.06, 0.03][k] * (anvilOnly ? 0.8 : 0.25 + (1 - soft) * 0.7) * (0.6 + 0.4 * w), (0.5 + (anvilOnly ? 1 : 1 - soft)) * [1, 0.6, 0.35, 0.2][k]));
     },
-    crack() { if (!ok()) return; const t = ac.currentTime; for (let k = 0; k < 5; k++) burst(t + k * 0.018, 0.025, 'bandpass', rand(2000, 4200), 3, 0.5); burst(t, 0.12, 'lowpass', 600, 1, 0.3); },
-    bellows() { if (!ok()) return; const t = ac.currentTime; const f = burst(t, 0.42, 'bandpass', 350, 1.3, 0.3); f.frequency.setValueAtTime(320, t); f.frequency.linearRampToValueAtTime(950, t + 0.18); f.frequency.linearRampToValueAtTime(380, t + 0.5); },
-    hiss(s) {
-      if (!ok()) return;
-      const t = ac.currentTime, src = ac.createBufferSource(); src.buffer = noise; src.loop = true;
-      const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1500;
-      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.6; bp.frequency.setValueAtTime(6500, t); bp.frequency.exponentialRampToValueAtTime(2200, t + 1.8);
-      const g = ac.createGain(), pk = 0.6 * clamp(s, 0.3, 1);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(pk, t + 0.03); g.gain.setValueAtTime(pk, t + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + 2);
-      src.connect(hp); hp.connect(bp); bp.connect(g); g.connect(master); src.start(t); src.stop(t + 2.1);
-    },
-    clink() { if (ok()) { const t = ac.currentTime; tone(t, 1750, 0.05, 0.12); tone(t, 2900, 0.03, 0.08); } },
-    drip() { if (ok()) { const t = ac.currentTime; const o = tone(t, 500, 0.12, 0.12); o.frequency.exponentialRampToValueAtTime(1100, t + 0.1); } },
-    crackle(a) { if (ok()) burst(ac.currentTime, 0.012, 'highpass', 2200, 0, 0.03 + Math.random() * 0.08 * a); },
+    clink() { if (ok()) { const t = ac.currentTime; tone(t, 1750, 0.04, 0.1); tone(t, 2900, 0.025, 0.07); } },
+    crackWood() { if (!ok()) return; const t = ac.currentTime; burst(t, 0.06, 'bandpass', 900, 1.5, 0.5); burst(t + 0.03, 0.12, 'lowpass', 500, 1, 0.35); },
     chime(stars) { if (!ok()) return; const t = ac.currentTime, notes = [523, 659, 784, 988, 1175]; for (let k = 0; k < stars; k++) { tone(t + k * 0.11, notes[k], 0.12, 0.9); tone(t + k * 0.11, notes[k] * 2.01, 0.03, 0.5); } },
-    ambient(fire, on) { if (!ok()) return; fireGain.gain.setTargetAtTime(on ? 0.03 + 0.08 * fire : 0.012, ac.currentTime, 0.2); fireFilter.frequency.setTargetAtTime(300 + 800 * fire, ac.currentTime, 0.15); },
-    rub(level, tool) {
-      if (!ok()) return;
-      const f = tool === 'carve' ? 900 : tool === 'sand' ? [1800, 2600, 3600][state.grit] : 700;
-      rubFilter.frequency.setTargetAtTime(f, ac.currentTime, 0.05);
-      rubGain.gain.setTargetAtTime(level * (tool === 'oil' ? 0.08 : 0.22), ac.currentTime, 0.04);
-    },
+    rub(level, f) { if (!ok()) return; rubFilter.frequency.setTargetAtTime(f, ac.currentTime, 0.05); rubGain.gain.setTargetAtTime(level, ac.currentTime, 0.04); },
   };
 })();
 
 /* ===================== Update ===================== */
 function update(dt) {
   state.time += dt;
-  for (const f of floats) f.t -= dt;
-  floats = floats.filter(f => f.t > 0);
-  for (const p of parts) {
-    p.life += dt;
-    if (p.type === 'spark') { p.vy += 700 * dt; }
-    else if (p.type === 'steam') { p.vx *= 1 - 0.8 * dt; p.vy *= 1 - 0.6 * dt; p.r += p.grow * dt; }
-    else if (p.type === 'drop' || p.type === 'shaving') { p.vy += 600 * dt; if (p.rot !== undefined) p.rot += dt * 5; }
-    else if (p.type === 'dust') { p.vy += 40 * dt; }
-    else if (p.type === 'ember') { p.vx += rand(-40, 40) * dt; }
-    p.x += p.vx * dt; p.y += p.vy * dt;
-  }
+  for (const f of floats) f.t -= dt; floats = floats.filter(f => f.t > 0);
+  for (const p of parts) { p.life += dt; if (p.type === 'spark') p.vy += 700 * dt; else if (p.type === 'dust') p.vy += 60 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
   parts = parts.filter(p => p.life < p.max);
   state.shake *= Math.exp(-dt * 18);
-  state.fire = Math.max(C.fireBase, state.fire - C.fireDecay * dt);
-  state.bellowsAnim = Math.max(0, state.bellowsAnim - dt * 3);
-  sfx.ambient(state.fire, state.phase === 'forge');
-  if (state.phase === 'forge' && Math.random() < dt * (1.5 + 6 * state.fire)) sfx.crackle(state.fire);
-  if (Math.random() < dt * (0.8 + 5 * (state.fire - C.fireBase))) spawnEmber();
-
-  if (state.phase === 'forge') {
-    if (state.hitStop > 0) { state.hitStop -= dt; return; }
-    if (state.quenchArm > 0) { state.quenchArm -= dt; if (state.quenchArm <= 0) syncControls(); }
-    if (hold) hold.t += dt;
-    for (let k = 0; k < NS(); k++) bar.squash[k] = Math.max(0, bar.squash[k] - dt * 9);
-    if (anim) {
-      anim.t += dt;
-      if (anim.t >= 0.06 && !anim.done) { anim.done = true; doStrike(anim.k, anim.tier); }
-      if (anim.t > 0.24) anim = null;
-    }
-    if (bar.loc === 'moving') { bar.move.t += dt; if (bar.move.t >= bar.move.dur) { bar.loc = bar.move.to; bar.move = null; syncControls(); } }
-    if (bar.loc === 'quench') updateQuench(dt);
-    updateHeat(dt);
-    // hints
-    const a = avgT();
-    state.hint = bar.loc === 'furnace' ? (a > 0.68 ? 'Glowing nicely. Tap the anvil, or To anvil' : 'Pump the bellows. Wait for orange to yellow')
-      : bar.loc !== 'anvil' ? ''
-      : state.strikes === 0 && a < 0.3 ? 'Tap the furnace to heat the bar'
-      : a < C.crackTemp + 0.04 ? 'The glow is fading. Back to the furnace'
-      : bar.mode === 'horn' ? 'Strike past where it rests on the horn to curve it'
-      : 'Hold on the bar, let go to strike. Drag sideways to slide it';
-  } else if (state.phase === 'fit') {
-    state.fitT += dt;
-    if (state.fitStage === 'swing') state.fitAngle = Math.sin(state.fitT * 2.3 * C.handleSwing) * 0.4 * clamp(state.fitT * 2);
+  if (state.phase !== 'work') return;
+  if (state.hitStop > 0) { state.hitStop -= dt; return; }
+  // heat: metal in front of the fire heats, elsewhere it cools
+  for (const pc of pieces) {
+    if (pc.kind !== 'metal') continue;
+    const [cx, cy] = groupCenter(pc);
+    const inFire = cx > FIRE.x && cx < FIRE.x + FIRE.w && cy > FIRE.y - 20 && cy < FIRE.y + FIRE.h + 10;
+    pc.T = inFire ? pc.T + (1 - pc.T) * C.heatRate * dt : Math.max(0, pc.T - C.coolRate * (0.4 + pc.T) * dt);
+    if (Math.abs(pc.T - pc.lastT) > 0.01) pc.dirty = true;
   }
-  const rubbing = benchPtr && (state.phase === 'carve' || state.phase === 'sand' || state.phase === 'oil');
-  sfx.rub(rubbing ? clamp(benchPtr.speed / 12) : 0, state.phase);
-  if (benchPtr) benchPtr.speed *= Math.exp(-dt * 12);
-  if (sheetMeter && !sheet.classList.contains('hidden')) {
-    document.getElementById('sMeter').textContent = sheetMeter();
-    document.getElementById('sFill').style.width = (clamp(sheetFill()) * 100) + '%';
-  }
+  updateHammer(dt);
+  const ground = updateGrind(dt);
+  const sawn = updateSaw(dt);
+  sfx.rub(ground > 0.02 ? 0.22 : sawn > 0.5 ? clamp(sawn / 8) * 0.22 : 0, ground > 0.02 ? 3600 : 1100);
+  // hints
+  const metal = pieces.find(p => p.kind === 'metal'), wood = pieces.find(p => p.kind === 'wood');
+  state.hint = !metal && state.stock.ingot ? 'Take the iron bar from the shelf below'
+    : metal && metal.T < C.workTemp && !metal.resting ? 'Hold the bar in front of the fire until it glows'
+    : metal && metal.T >= C.workTemp && !metal.resting && state.strikes < 3 ? 'Stand it on the anvil, then swing the hammer down onto it'
+    : metal && metal.resting && metal.T < C.workTemp ? 'It has cooled. Back to the fire'
+    : (state.tool === 'hammer' || state.tool === 'ball') ? 'Strike the top edge: it squashes and spreads sideways. Turn it with the ↻ knob'
+    : state.tool === 'saw' ? 'Rest the blade on the wood and saw back and forth'
+    : state.tool === 'grind' ? 'Press the blade edge against the stone'
+    : state.tool === 'rivet' ? 'Overlap the grip and the blade, then tap to rivet' : '';
+  const acc = pieces.some(onBoard) ? accuracy().acc : null;
+  document.getElementById('accVal').textContent = acc === null ? '—' : Math.round(acc * 100) + '%';
 }
 
 /* ===================== Drawing ===================== */
-function drawFurnace(front) {
-  const fire = state.fire, t = state.time;
-  if (!front) {
-    ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(F.x + 6, F.y + 8, F.w, F.h);
-    const g = ctx.createLinearGradient(F.x, 0, F.x + F.w, 0); g.addColorStop(0, '#4a2418'); g.addColorStop(1, '#2c140d');
-    ctx.fillStyle = g; ctx.fillRect(F.x, F.y, F.w, F.h);
-    for (let r = 0; r * 16 < F.h; r++) for (let x = F.x - (r % 2) * 14; x < F.x + F.w; x += 28) {
-      const p = SPECK[(r * 9 + (x | 0)) % SPECK.length];
-      ctx.fillStyle = `rgba(${120 + p[0] * 40},${50 + p[1] * 20},36,${0.25 + p[2] * 0.2})`;
-      ctx.fillRect(Math.max(F.x, x + 1), F.y + r * 16 + 1, Math.min(26, F.x + F.w - 1 - Math.max(F.x, x + 1)), Math.min(14, F.y + F.h - (F.y + r * 16 + 1)));
-    }
-    mouthPath(); ctx.fillStyle = '#120806'; ctx.fill();
-    ctx.save(); mouthPath(); ctx.clip();
-    const cx = MOUTH.x + MOUTH.w / 2, cy = MOUTH.y + MOUTH.h;
-    const flick = 0.92 + 0.08 * Math.sin(t * 13) * Math.sin(t * 7.3);
-    const gg = ctx.createRadialGradient(cx, cy, 4, cx, cy - 10, MOUTH.w * (0.6 + 0.35 * fire));
-    gg.addColorStop(0, `rgba(255,${220 + 30 * fire | 0},${140 + 80 * fire | 0},${flick})`); gg.addColorStop(0.3, `rgba(255,${120 + 50 * fire | 0},30,${0.9 * flick})`);
-    gg.addColorStop(0.7, 'rgba(140,30,8,0.8)'); gg.addColorStop(1, 'rgba(20,6,4,0.9)');
-    ctx.fillStyle = gg; ctx.fillRect(MOUTH.x, MOUTH.y, MOUTH.w, MOUTH.h);
-    for (let k = 0; k < 11; k++) { const p = SPECK[k + 30]; ctx.fillStyle = heat(0.55 + p[0] * 0.25 + 0.25 * fire * (0.6 + 0.4 * Math.sin(t * 3 + k))); ctx.beginPath(); ctx.ellipse(MOUTH.x + 6 + k * (MOUTH.w - 12) / 10, MOUTH.y + MOUTH.h - 6 + p[1] * 4, 6, 4, p[2], 0, Math.PI * 2); ctx.fill(); }
-    ctx.restore();
-    return;
+function drawRoom() {
+  ctx.fillStyle = '#16110e'; ctx.fillRect(0, 0, LW, LH);
+  bg(ctx, LW, LH, 0.2, FLOOR_Y);
+  // stone forge arch behind the work area, fire bed glowing inside
+  const ax = FIRE.x - 6, aw = FIRE.w + 12, ay = FIRE.y - 112, ah = FIRE.h + 140;
+  ctx.fillStyle = '#2a201b';
+  ctx.beginPath(); ctx.moveTo(ax - 14, ay + ah); ctx.lineTo(ax - 14, ay + aw / 2); ctx.arc(ax + aw / 2, ay + aw / 2, aw / 2 + 14, Math.PI, 0); ctx.lineTo(ax + aw + 14, ay + ah); ctx.closePath(); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.moveTo(ax, ay + ah); ctx.lineTo(ax, ay + aw / 2); ctx.arc(ax + aw / 2, ay + aw / 2, aw / 2, Math.PI, 0); ctx.lineTo(ax + aw, ay + ah); ctx.closePath(); ctx.clip();
+  ctx.fillStyle = '#120a07'; ctx.fillRect(ax, ay, aw, ah);
+  for (let r = 0; r < 10; r++) for (let x = ax - (r % 2) * 16; x < ax + aw; x += 32) { const p = SPECK[(r * 7 + (x | 0)) % SPECK.length]; ctx.fillStyle = `rgba(${90 + p[0] * 30},${60 + p[1] * 20},40,${0.12 + p[2] * 0.08})`; ctx.fillRect(x + 1, ay + r * 18 + 1, 30, 16); }
+  const fl = 0.9 + 0.1 * Math.sin(state.time * 9) * Math.sin(state.time * 5.3);
+  const g = ctx.createRadialGradient(FIRE.x + FIRE.w / 2, FIRE.y + FIRE.h, 6, FIRE.x + FIRE.w / 2, FIRE.y + FIRE.h * 0.6, FIRE.w * 0.75);
+  g.addColorStop(0, `rgba(255,236,170,${fl})`); g.addColorStop(0.3, `rgba(255,150,40,${0.9 * fl})`); g.addColorStop(0.7, 'rgba(150,40,10,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(ax, ay, aw, ah);
+  ctx.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 9; k++) {
+    const bx = FIRE.x + 10 + k * (FIRE.w - 20) / 8, by = FIRE.y + FIRE.h, hh = FIRE.h * (0.7 + 0.35 * Math.sin(state.time * (4 + k * 0.7) + k)), w = 13, sw = Math.sin(state.time * 3 + k) * 6;
+    const fg = ctx.createLinearGradient(0, by, 0, by - hh); fg.addColorStop(0, 'rgba(255,170,60,0.55)'); fg.addColorStop(1, 'rgba(255,60,10,0)');
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.moveTo(bx - w, by); ctx.quadraticCurveTo(bx - w * 0.6, by - hh * 0.5, bx + sw, by - hh); ctx.quadraticCurveTo(bx + w * 0.6, by - hh * 0.5, bx + w, by); ctx.fill();
   }
-  ctx.save(); mouthPath(); ctx.clip(); ctx.globalCompositeOperation = 'lighter';
-  for (let k = 0; k < 6; k++) {
-    const bx = MOUTH.x + MOUTH.w * (0.1 + k * 0.16), by = MOUTH.y + MOUTH.h;
-    const h = MOUTH.h * (0.3 + 0.5 * fire) * (0.7 + 0.3 * Math.sin(t * (5 + k) + k * 2)), w = MOUTH.w * 0.09, sway = Math.sin(t * 4 + k) * w * 0.6;
-    const g = ctx.createLinearGradient(0, by, 0, by - h); g.addColorStop(0, `rgba(255,170,60,${0.3 + 0.3 * fire})`); g.addColorStop(1, 'rgba(255,60,10,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(bx - w, by); ctx.quadraticCurveTo(bx - w * 0.8, by - h * 0.5, bx + sway, by - h); ctx.quadraticCurveTo(bx + w * 0.8, by - h * 0.5, bx + w, by); ctx.fill();
-  }
+  ctx.globalCompositeOperation = 'source-over';
   ctx.restore();
-  ctx.fillStyle = '#4b3d34'; ctx.fillRect(MOUTH.x - 10, MOUTH.y + MOUTH.h, MOUTH.w + 20, 8);
-  // bellows on the side
-  const sq = 1 - 0.45 * Math.sin(Math.min(1, state.bellowsAnim) * Math.PI);
-  const bx = F.x + 6, by = F.y + F.h - 30, bw = 36, bh = 26;
-  ctx.save(); ctx.translate(bx, by + bh / 2);
-  ctx.fillStyle = '#5a3a22'; ctx.beginPath(); ctx.moveTo(bw, -4); ctx.lineTo(0, -bh / 2 * sq); ctx.lineTo(0, bh / 2 * sq); ctx.lineTo(bw, 4); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,0.4)'; for (let k = 1; k < 4; k++) { const x = bw * k / 4, hh = lerp(bh / 2 * sq, 4, k / 4); ctx.beginPath(); ctx.moveTo(x, -hh); ctx.lineTo(x, hh); ctx.stroke(); }
-  ctx.fillStyle = '#8b6440'; ctx.fillRect(-2, -bh / 2 * sq - 2, bw * 0.7, 3); ctx.fillRect(-2, bh / 2 * sq - 1, bw * 0.7, 3);
-  ctx.restore();
-}
-function mouthPath() {
-  const M = MOUTH, rx = M.w / 2, ry = Math.min(M.h * 0.5, rx);
-  ctx.beginPath(); ctx.moveTo(M.x, M.y + M.h); ctx.lineTo(M.x, M.y + ry);
-  ctx.ellipse(M.x + rx, M.y + ry, rx, ry, 0, Math.PI, Math.PI * 2); ctx.lineTo(M.x + M.w, M.y + M.h); ctx.closePath();
-}
-function drawBarrel(front) {
-  const B = BARREL, water = B.y + 10;
-  if (!front) {
-    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.beginPath(); ctx.ellipse(B.x + B.w / 2 + 4, B.y + B.h + 2, B.w * 0.6, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#24170d'; ctx.beginPath(); ctx.ellipse(B.x + B.w / 2, B.y + 4, B.w / 2, 8, 0, 0, Math.PI * 2); ctx.fill();
-    return;
-  }
-  const g = ctx.createLinearGradient(B.x, 0, B.x + B.w, 0); g.addColorStop(0, '#3a2616'); g.addColorStop(0.4, '#6a4528'); g.addColorStop(1, '#24170d');
-  ctx.fillStyle = g; ctx.fillRect(B.x, water, B.w, B.h - 10);
-  ctx.strokeStyle = 'rgba(0,0,0,0.3)'; for (let k = 1; k < 6; k++) { ctx.beginPath(); ctx.moveTo(B.x + k * B.w / 6, water); ctx.lineTo(B.x + k * B.w / 6, B.y + B.h); ctx.stroke(); }
-  ctx.fillStyle = '#2a2c31'; ctx.fillRect(B.x - 3, water + 10, B.w + 6, 5); ctx.fillRect(B.x - 3, B.y + B.h - 22, B.w + 6, 5);
-  ctx.fillStyle = 'rgba(70,110,125,0.9)'; ctx.beginPath(); ctx.ellipse(B.x + B.w / 2, water, B.w / 2 - 2, 7, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(220,240,255,0.3)'; ctx.beginPath(); ctx.ellipse(B.x + B.w / 2, water, B.w / 2 - 10 + Math.sin(state.time * 2) * 3, 3, 0, 0, Math.PI * 2); ctx.stroke();
-  if (state.quenchArm > 0) { ctx.strokeStyle = `rgba(150,210,235,${0.5 + 0.3 * Math.sin(state.time * 10)})`; ctx.lineWidth = 2; ctx.strokeRect(B.x - 6, B.y - 8, B.w + 12, B.h + 14); ctx.lineWidth = 1; label(ctx, 'tap again', B.x + B.w / 2, B.y - 16, 'center', '#cfe7f2', 11); }
-}
-
-function drawBarAt(p) {
-  ctx.save();
-  ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(p.sc, p.sc); ctx.translate(-bar.tongsX, -FACE_Y);
-  const pts = spine(), hs = heights();
-  drawBarShape(ctx, pts, hs, temps());
-  // cracks
-  const top = barPolygon(pts, hs);
-  ctx.strokeStyle = 'rgba(15,6,4,0.95)'; ctx.lineWidth = 1.6;
-  for (let k = 0; k < NS(); k++) if (bar.crack[k]) {
-    ctx.beginPath(); ctx.moveTo(top[k][0], top[k][1]); ctx.lineTo(lerp(top[k][0], pts[k][0], 0.5) + 2, lerp(top[k][1], pts[k][1], 0.5)); ctx.lineTo(lerp(top[k][0], pts[k][0], 0.8) - 1, lerp(top[k][1], pts[k][1], 0.8)); ctx.stroke();
-  }
-  // tongs
-  const h0 = hs[0];
-  ctx.strokeStyle = '#1b1c1f'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(bar.tongsX - 8, FACE_Y - h0 - 1); ctx.lineTo(bar.tongsX + 120, FACE_Y - 30); ctx.moveTo(bar.tongsX - 8, FACE_Y + 1); ctx.lineTo(bar.tongsX + 120, FACE_Y + 14); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(bar.tongsX - 8, FACE_Y - h0 - 2.5); ctx.lineTo(bar.tongsX + 120, FACE_Y - 31.5); ctx.stroke();
-  ctx.restore();
-}
-function drawGhost() {
-  if (bar.mode !== 'face' || bar.loc !== 'anvil') return;
-  ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255,222,165,0.4)'; ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let a = 0; a <= BLADE_END; a += 2) {
-    const t = target(a), h = (bar.orient === 'flat' ? t.th * VH : t.wd) * UNIT;
-    const x = bar.tongsX - a * UNIT;
-    a === 0 ? ctx.moveTo(x, FACE_Y - h) : ctx.lineTo(x, FACE_Y - h);
-  }
-  ctx.stroke(); ctx.restore();
-}
-
-/* Profile panels: both views at once, current bar vs the order */
-function drawProfiles() {
-  const x0 = LW - 16, sc = (LW - 40) / 300;
-  const rows = [
-    { name: 'THICKNESS (side)', y: MINI_TOP + 22, get: k => bar.th[k] * 1.3, tget: a => target(a).th * 1.3, bends: bar.bF, tb: () => 0 },
-    { name: 'WIDTH (from above)', y: MINI_TOP + 70, get: k => bar.wd[k] * 0.75, tget: a => target(a).wd * 0.75, bends: bar.bE, tb: targetBend },
-  ];
-  ctx.fillStyle = 'rgba(20,15,12,0.82)'; ctx.fillRect(8, MINI_TOP - 4, LW - 16, 100);
-  for (const r of rows) {
-    label(ctx, r.name, 16, r.y - 15, 'left', 'rgba(209,173,98,0.85)', 9);
-    // target
-    let x = x0, y = r.y, ang = Math.PI; const tTop = [], tBot = [];
-    for (let a = 0; a <= BLADE_END; a += 2) {
-      ang -= r.tb(a) * 2; const h = r.tget(a) / 2;
-      const nx = -Math.sin(ang), ny = Math.cos(ang);
-      tTop.push([x - nx * h, y - ny * h]); tBot.push([x + nx * h, y + ny * h]);
-      x += Math.cos(ang) * 2 * sc; y += Math.sin(ang) * 2 * sc;
-    }
-    ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(255,222,165,0.5)';
-    ctx.beginPath(); tTop.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); for (let i = tBot.length - 1; i >= 0; i--) ctx.lineTo(tBot[i][0], tBot[i][1]); ctx.closePath(); ctx.stroke(); ctx.restore();
-    // current
-    x = x0; y = r.y; ang = Math.PI; const top = [], bot = [];
-    for (let k = 0; k < NS(); k++) {
-      ang -= r.bends[k]; const h = r.get(k) / 2;
-      const nx = -Math.sin(ang), ny = Math.cos(ang);
-      top.push([x - nx * h, y - ny * h]); bot.push([x + nx * h, y + ny * h]);
-      x += Math.cos(ang) * bar.dl[k] * sc; y += Math.sin(ang) * bar.dl[k] * sc;
-    }
-    top.push([x, y]); bot.push([x, y]);
-    ctx.beginPath(); top.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); for (let i = bot.length - 1; i >= 0; i--) ctx.lineTo(bot[i][0], bot[i][1]); ctx.closePath();
-    const mt = maxT(); ctx.fillStyle = mt > 0.3 ? heat(Math.min(0.9, mt)) : '#7c8088'; ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
-    // red where this slice is already thinner / narrower than the dagger needs
-    let arc = 0;
-    for (let k = 0; k < NS(); k++) {
-      const a = arc + bar.dl[k] / 2; arc += bar.dl[k];
-      if (a > BLADE_END) break;
-      const t = target(a), cur = r.get(k), want = r.tget(a);
-      if (cur < want - (r.name.startsWith('THICK') ? 0.8 : 2.0)) {
-        ctx.fillStyle = 'rgba(255,90,60,0.9)';
-        ctx.fillRect(top[k][0] - 0.5, top[k][1] - 2, Math.max(1, top[k + 1][0] - top[k][0]) + 1, 2);
-        ctx.fillRect(bot[k][0] - 0.5, bot[k][1], Math.max(1, bot[k + 1][0] - bot[k][0]) + 1, 2);
-      }
-      void t;
-    }
-    for (let k = 0; k < NS(); k++) if (bar.crack[k]) { ctx.fillStyle = '#1a0a06'; ctx.fillRect(top[k][0] - 1, top[k][1], 2, bot[k][1] - top[k][1]); }
-  }
-  label(ctx, 'tang', x0, MINI_TOP + 92, 'right', 'rgba(185,171,152,0.6)', 9);
-  const steel = barVolume() / TARGET_VOLUME;
-  label(ctx, `${barLen().toFixed(0)} / ${BLADE_END} mm long · steel ${Math.round(steel * 100)}%`, x0, MINI_TOP + 7, 'right', steel >= 1 ? 'rgba(235,226,213,0.75)' : 'rgba(255,120,90,0.9)', 9);
-  label(ctx, 'red = thinner than the order', LW / 2 + 10, MINI_TOP + 92, 'center', 'rgba(255,120,90,0.7)', 9);
-  label(ctx, 'tip →', 16, MINI_TOP + 92, 'left', 'rgba(185,171,152,0.6)', 9);
-}
-
-function drawHud() {
-  const steps = ['Forge', 'Quench', 'Carve', 'Sand', 'Oil', 'Fit'];
-  const cur = { forge: 0, carve: 2, wood: 2, sand: 3, oil: 4, fit: 5, graded: 6 }[state.phase] ?? 0;
-  const q = state.phase === 'forge' && bar.loc === 'quench' ? 1 : cur;
-  ctx.fillStyle = 'rgba(16,12,10,0.7)'; ctx.fillRect(0, 0, LW, HUD_H - 14);
-  steps.forEach((s, i) => {
-    const x = 16 + i * ((LW - 32) / steps.length);
-    label(ctx, (i < q ? '✓ ' : '') + s.toUpperCase(), x, 15, 'left', i === q ? '#ff8a3d' : i < q ? 'rgba(235,226,213,0.6)' : 'rgba(235,226,213,0.3)', 10);
-  });
-  label(ctx, state.order === 'curved' ? 'CURVED DAGGER' : 'STRAIGHT DAGGER', 16, 33, 'left', '#d1ad62', 10);
-  if (state.phase === 'forge') {
-    const s = bladeScore(), c = curveScore();
-    label(ctx, `blade ${s}%  ·  ${state.order === 'curved' ? 'curve' : 'straight'} ${c}%  ·  ${state.strikes} strikes`, LW - 16, 33, 'right', 'rgba(235,226,213,0.7)', 10);
-  }
-}
-
-function drawForge() {
-  bg(ctx, LW, LH, 0.16 + 0.14 * state.fire, SCENE_BOT);
-  // forge light on the room
+  // hanging chains
+  ctx.strokeStyle = 'rgba(20,16,14,0.8)'; ctx.lineWidth = 3;
+  for (const cx of [ax + 18, ax + aw - 18]) { ctx.beginPath(); for (let y = 0; y < ay + 40; y += 8) { ctx.moveTo(cx - 2, y); ctx.lineTo(cx + 2, y + 6); } ctx.stroke(); }
+  // warm light on the room
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const lg = ctx.createRadialGradient(MOUTH.x + MOUTH.w / 2, MOUTH.y + MOUTH.h, 10, MOUTH.x + MOUTH.w / 2, MOUTH.y + MOUTH.h, LW);
-  lg.addColorStop(0, `rgba(255,120,40,${0.1 + 0.12 * state.fire})`); lg.addColorStop(1, 'rgba(0,0,0,0)');
+  const lg = ctx.createRadialGradient(FIRE.x + FIRE.w / 2, FIRE.y + FIRE.h, 10, FIRE.x + FIRE.w / 2, FIRE.y + FIRE.h, LW);
+  lg.addColorStop(0, 'rgba(255,120,40,0.16)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = lg; ctx.fillRect(0, 0, LW, LH); ctx.restore();
-  drawFurnace(false);
-  drawBarrel(false);
-  const p = currentPose();
-  const onAnvil = bar.loc === 'anvil' || bar.loc === 'moving';
-  const hotX = bar.loc === 'anvil' ? bar.tongsX - barLen() * UNIT * 0.5 : -999;
-  if (bar.loc === 'furnace') drawBarAt(p);
-  drawFurnace(true);
-  if (bar.mode === 'horn' && bar.loc === 'anvil') drawAnvilFront(ctx, HORN_X, FACE_Y, AS * 0.95, HORN_R, { t: maxT() });
-  else drawAnvil(ctx, FACE_L, FACE_Y, AS, 'real', { x: hotX, t: bar.loc === 'anvil' ? maxT() : 0 });
-  drawGhost();
-  if (onAnvil && bar.loc !== 'furnace') drawBarAt(p);
-  if (bar.loc === 'quench') drawBarAt(p);
-  drawBarrel(true);
-  // hammer
-  let hx = null, hy = null, ang = -0.35;
-  if (hold && !hold.sliding) {
-    const tier = tierNow(hold.t), pos = segTop(hold.k);
-    hx = pos.x; hy = pos.y - 28 - tier.p * 80; ang = -0.35 - tier.p * 0.55;
-    ctx.save(); ctx.translate(pos.x, pos.y - 2);
-    ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = tier.col; ctx.lineWidth = tier.sweet ? 4.5 : 3.5;
-    if (tier.sweet) { ctx.shadowColor = '#ffcf7a'; ctx.shadowBlur = 16; }
-    ctx.beginPath(); ctx.arc(0, 0, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * tier.p); ctx.stroke();
+}
+function drawBoard() {
+  const B = BOARD;
+  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(B.x + 4, B.y + 6, B.w, B.h);
+  ctx.fillStyle = '#6b4a30'; ctx.fillRect(B.x - 5, B.y - 5, B.w + 10, B.h + 10);
+  const g = ctx.createLinearGradient(B.x, B.y, B.x + B.w, B.y + B.h); g.addColorStop(0, '#2f3431'); g.addColorStop(1, '#232725');
+  ctx.fillStyle = g; ctx.fillRect(B.x, B.y, B.w, B.h);
+  speckle(ctx, B.x, B.y, B.w, B.h, 160, 0.05, 0.08);
+  // chalk drawing of the dagger
+  const t = boardTarget();
+  ctx.save(); ctx.strokeStyle = 'rgba(236,232,220,0.75)'; ctx.lineWidth = 1.4; ctx.setLineDash([]);
+  ctx.beginPath();
+  for (let s = 0; s <= 1.0001; s += 0.02) { const y = t.top + s * t.bladeLen, w = s < 0.28 ? t.hw * Math.pow(Math.sin(s / 0.28 * Math.PI / 2), 0.8) : t.hw * (1 - 0.1 * (s - 0.28)); s ? ctx.lineTo(t.cx - w, y) : ctx.moveTo(t.cx - w, y); }
+  for (let s = 1; s >= -0.0001; s -= 0.02) { const y = t.top + s * t.bladeLen, w = s < 0.28 ? t.hw * Math.pow(Math.sin(s / 0.28 * Math.PI / 2), 0.8) : t.hw * (1 - 0.1 * (s - 0.28)); ctx.lineTo(t.cx + w, y); }
+  ctx.closePath(); ctx.stroke();
+  ctx.strokeRect(t.cx - 7, t.gripTop, 14, t.gripLen);
+  ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(t.cx - 22, t.gripTop + 10); ctx.lineTo(t.cx + 22, t.gripTop + 10); ctx.stroke();
+  ctx.fillStyle = 'rgba(236,232,220,0.85)';
+  for (const yy of [t.gripTop + 12, t.gripTop + t.gripLen * 0.55]) { ctx.beginPath(); ctx.arc(t.cx, yy, 2, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+  ctx.font = '11px "Caveat", "Comic Sans MS", cursive'; ctx.fillStyle = 'rgba(236,232,220,0.7)'; ctx.textAlign = 'left';
+  ctx.fillText('iron', t.cx + 16, t.top + t.bladeLen * 0.5);
+  ctx.fillText('ash', t.cx + 12, t.gripTop + t.gripLen * 0.5);
+  ctx.fillText('rivets', t.cx + 12, t.gripTop + 14);
+}
+function drawStation() {
+  if (state.tool === 'grind') {
+    // grindstone on a wooden frame
+    const W = WHEEL;
+    ctx.fillStyle = '#4a3020'; ctx.fillRect(W.x - 46, W.y + 10, 10, FLOOR_Y - W.y - 10); ctx.fillRect(W.x + 36, W.y + 10, 10, FLOOR_Y - W.y - 10);
+    ctx.fillRect(W.x - 56, W.y + 40, 112, 10);
+    const g = ctx.createRadialGradient(W.x - 14, W.y - 16, 4, W.x, W.y, W.r);
+    g.addColorStop(0, '#9b958c'); g.addColorStop(0.75, '#6e6961'); g.addColorStop(1, '#45413c');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(W.x, W.y, W.r, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.translate(W.x, W.y); ctx.rotate(state.time * 9);
+    ctx.strokeStyle = 'rgba(40,36,32,0.35)'; ctx.lineWidth = 1;
+    for (let k = 0; k < 12; k++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(W.r * 0.25, 0); ctx.lineTo(W.r * 0.95, 0); ctx.stroke(); }
     ctx.restore();
-    label(ctx, tier.name.toUpperCase(), pos.x, pos.y + 30, 'center', tier.col, 12);
-  } else if (anim) {
-    const t = anim.t, pos = segTop(anim.k);
-    if (t < 0.06) { const k = t / 0.06; hx = pos.x; hy = lerp(pos.y - 110, pos.y - 21, k * k); ang = lerp(-0.9, -0.1, k); }
-    else { const k = (t - 0.06) / 0.18; hx = pos.x; hy = pos.y - 21 - Math.sin(k * Math.PI) * 28; ang = -0.1 - k * 0.3; }
+    ctx.fillStyle = '#2b2d31'; ctx.beginPath(); ctx.arc(W.x, W.y, 7, 0, Math.PI * 2); ctx.fill();
+    return;
   }
-  if (hx !== null) drawHammerSide(ctx, hx, hy, ang, 1.15);
-  if (hold && hold.sliding) label(ctx, '⟷ sliding', LW / 2, FACE_Y + 40, 'center', 'rgba(235,226,213,0.7)', 12);
-  if (bar.loc === 'anvil') {
-    label(ctx, bar.mode === 'face' ? (bar.orient === 'flat' ? 'FLAT · THICKNESS' : 'ON EDGE · WIDTH') : (bar.orient === 'flat' ? 'HORN · FLAT' : 'HORN · ON EDGE'), LW - 16, FACE_Y + 26 * AS + 20, 'right', 'rgba(209,173,98,0.8)', 10);
+  drawAnvil(ctx, ANVIL_L, ANVIL_Y, ANVIL_S, 'real', { x: (ANVIL_L + ANVIL_R) / 2, t: Math.max(0, ...pieces.filter(p => p.resting && p.kind === 'metal').map(p => p.T)) });
+}
+const PU = 2;   // render upsampling per cell
+function renderPiece(pc) {
+  if (!pc.dirty && Math.abs(pc.T - pc.lastT) < 0.01) return;
+  pc.dirty = false; pc.lastT = pc.T;
+  const G = pc.G, W = G * PU, c2 = pc.cv.getContext('2d'), img = c2.createImageData(W, W), px = new Uint32Array(img.data.buffer);
+  const m = pc.m, hot = pc.kind === 'metal' ? heatGlow(pc.T) : null;
+  for (let py = 0; py < W; py++) {
+    const gy = (py + 0.5) / PU - 0.5, j = Math.max(0, Math.min(G - 2, Math.floor(gy))), fy = clamp(gy - j);
+    for (let pxl = 0; pxl < W; pxl++) {
+      const gx = (pxl + 0.5) / PU - 0.5, i = Math.max(0, Math.min(G - 2, Math.floor(gx))), fx = clamp(gx - i);
+      const k = j * G + i, v = m[k] * (1 - fx) * (1 - fy) + m[k + 1] * fx * (1 - fy) + m[k + G] * (1 - fx) * fy + m[k + G + 1] * fx * fy;
+      if (v < 0.35) continue;
+      const a = smooth(0.38, 0.62, v);
+      // bevel: light from the top-left on the rounded edges
+      const hx = m[k + 1] - (i > 0 ? m[k - 1] : 0), hy = m[k + G] - (j > 0 ? m[k - G] : 0);
+      const sh = clamp(1 + 0.5 * (hx + hy), 0.55, 1.45);
+      let r, g, b;
+      if (pc.kind === 'metal') {
+        const gr = pc.ground[k] ? 1.25 : 1;
+        r = 108 * sh * gr; g = 112 * sh * gr; b = 120 * sh * gr;
+        if (hot && hot[3] > 0) { const kk = 1 - hot[3] * 0.85; r = r * kk + hot[0] * hot[3] * (0.8 + 0.25 * sh); g = g * kk + hot[1] * hot[3] * (0.8 + 0.25 * sh); b = b * kk + hot[2] * hot[3] * (0.8 + 0.25 * sh); }
+      } else {
+        const grain = 0.85 + 0.15 * Math.sin(gy * 1.7 + Math.sin(gx * 0.05) * 3);
+        r = 196 * sh * grain; g = 156 * sh * grain; b = 104 * sh * grain;
+      }
+      px[py * W + pxl] = ((a * 255) << 24) | (Math.min(255, b) << 16) | (Math.min(255, g) << 8) | (Math.min(255, r) | 0);
+    }
+  }
+  c2.putImageData(img, 0, 0);
+}
+function heatGlow(t) {
+  const stops = [[0.3, 0, 0, 0, 0], [0.4, 150, 26, 10, 0.5], [0.55, 220, 70, 16, 0.8], [0.7, 255, 140, 40, 0.95], [0.85, 255, 210, 100, 1], [1, 255, 250, 210, 1]];
+  if (t <= stops[0][0]) return [0, 0, 0, 0];
+  let k = 0; while (k < stops.length - 2 && t > stops[k + 1][0]) k++;
+  const a = stops[k], b = stops[k + 1], f = clamp((t - a[0]) / (b[0] - a[0]));
+  return [lerp(a[1], b[1], f), lerp(a[2], b[2], f), lerp(a[3], b[3], f), lerp(a[4], b[4], f)];
+}
+function drawPieces() {
+  for (const pc of pieces) {
+    renderPiece(pc);
+    const s = pc.G * CELL;
+    ctx.save();
+    ctx.translate(pc.x, pc.y); ctx.rotate(pc.ang);
+    const hot = pc.kind === 'metal' ? heatGlow(pc.T) : null;
+    if (hot && hot[3] > 0.05) { ctx.shadowColor = `rgba(${hot[0] | 0},${hot[1] | 0},${hot[2] | 0},${0.7 * hot[3]})`; ctx.shadowBlur = 22 * DPR; }
+    else { ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 6 * DPR; ctx.shadowOffsetY = 4 * DPR; }
+    ctx.drawImage(pc.cv, -s / 2, -s / 2, s, s);
+    ctx.restore();
+    // saw kerf
+    if (pc.cut && pc.cut.depth > 0) {
+      let top = 1e9, bot = -1e9; for (let y = 0; y < LH; y += 2) if (massAt(pc, pc.cut.wx, y) > 0.5) { top = Math.min(top, y); bot = Math.max(bot, y); }
+      if (bot > top) { ctx.fillStyle = 'rgba(30,18,10,0.9)'; ctx.fillRect(pc.cut.wx - 1, top, 2, (bot - top) * pc.cut.depth); ctx.setLineDash([2, 3]); ctx.strokeStyle = 'rgba(255,230,190,0.5)'; ctx.beginPath(); ctx.moveTo(pc.cut.wx, top); ctx.lineTo(pc.cut.wx, bot); ctx.stroke(); ctx.setLineDash([]); }
+    }
+  }
+  for (const r of rivets) { const [x, y] = rivetWorld(r); ctx.fillStyle = '#d9b25a'; ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,250,220,0.8)'; ctx.beginPath(); ctx.arc(x - 1, y - 1, 1.1, 0, Math.PI * 2); ctx.fill(); }
+  const sel = state.selected;
+  if (sel && pieces.includes(sel) && state.phase === 'work') {
+    const kp = knobPos(sel);
+    if (kp) { ctx.strokeStyle = 'rgba(255,214,150,0.85)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(kp.x, kp.y, 11, 0, Math.PI * 2); ctx.stroke(); label(ctx, '↻', kp.x, kp.y + 1, 'center', 'rgba(255,214,150,0.95)', 14); }
   }
 }
-
+function hammerAngle() { return -0.35 + clamp(hm.vy * 0.00035, -0.4, 0.35); }
+function drawTools() {
+  if (state.tool === 'hammer' || state.tool === 'ball') {
+    const a = hammerAngle(), info = hammerInfo();
+    if (hm.vy > C.swingMin && !reduceMotion) { ctx.save(); ctx.globalAlpha = 0.16; headAt(hm.x - hm.vx * 0.03, hm.y - hm.vy * 0.03, a, info); ctx.restore(); }
+    headAt(hm.x, hm.y, a, info);
+  }
+  if (state.tool === 'saw') {
+    ctx.save(); ctx.translate(saw.x, saw.y);
+    ctx.strokeStyle = '#7a5232'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-60, 24); ctx.lineTo(-56, -26); ctx.lineTo(56, -26); ctx.lineTo(60, 24); ctx.stroke();
+    ctx.strokeStyle = '#3a2a1c'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-50, -18); ctx.lineTo(50, -18); ctx.stroke();
+    const g = ctx.createLinearGradient(0, 20, 0, 28); g.addColorStop(0, '#d9dde3'); g.addColorStop(1, '#7d828a');
+    ctx.fillStyle = g; ctx.fillRect(-62, 21, 124, 5);
+    ctx.fillStyle = '#5f646b'; for (let x = -60; x < 60; x += 4) { ctx.beginPath(); ctx.moveTo(x, 26); ctx.lineTo(x + 2, 29); ctx.lineTo(x + 4, 26); ctx.fill(); }
+    ctx.fillStyle = '#8a6038'; ctx.fillRect(56, -6, 22, 12);
+    ctx.restore();
+  }
+}
+function headAt(x, y, a, info) {
+  if (info === HAMMERS.hammer) { drawHammerSide(ctx, x, y, a, info.head); return; }
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(1.15, 1.15);
+  let g = ctx.createLinearGradient(0, -5, 0, 5); g.addColorStop(0, '#b08458'); g.addColorStop(1, '#5a3c22');
+  ctx.fillStyle = g; ctx.fillRect(8, -3.5, 90, 7);
+  g = ctx.createLinearGradient(-8, 0, 8, 0); g.addColorStop(0, '#1e2024'); g.addColorStop(0.5, '#8e939c'); g.addColorStop(1, '#25272b');
+  ctx.fillStyle = g; ctx.fillRect(-6, -16, 12, 22); ctx.beginPath(); ctx.arc(0, 9, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
 function drawParticles() {
   for (const p of parts) {
     const k = 1 - p.life / p.max;
-    if (p.type === 'steam') { ctx.fillStyle = `rgba(235,235,240,${0.2 * k * Math.min(1, p.life * 6)})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); }
-    else if (p.type === 'scale') { ctx.fillStyle = `rgba(30,22,18,${k})`; ctx.fillRect(p.x, p.y, 2, 1.5); }
-    else if (p.type === 'drop') { ctx.fillStyle = `rgba(190,225,255,${k})`; ctx.beginPath(); ctx.arc(p.x, p.y, 1.8, 0, Math.PI * 2); ctx.fill(); }
-    else if (p.type === 'shaving') { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.strokeStyle = p.col; ctx.globalAlpha = k; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(0, 0, p.r, 0.3, Math.PI * 1.6); ctx.stroke(); ctx.restore(); }
-    else if (p.type === 'dust') { ctx.fillStyle = p.col; ctx.globalAlpha = 0.5 * k; ctx.fillRect(p.x, p.y, 2, 2); ctx.globalAlpha = 1; }
+    if (p.type === 'scale') { ctx.fillStyle = `rgba(30,22,18,${k})`; ctx.fillRect(p.x, p.y, 2, 1.5); }
+    else if (p.type === 'dust') { ctx.fillStyle = p.col; ctx.globalAlpha = 0.6 * k; ctx.fillRect(p.x, p.y, 2, 2); ctx.globalAlpha = 1; }
   }
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-  for (const p of parts) {
-    const k = 1 - p.life / p.max;
-    if (p.type === 'spark') { ctx.strokeStyle = p.hot ? `rgba(255,${170 + 60 * k | 0},80,${k})` : `rgba(220,235,255,${k})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.025, p.y - p.vy * 0.025); ctx.stroke(); }
-    else if (p.type === 'ember') { ctx.fillStyle = `rgba(255,${140 + 80 * k | 0},50,${k})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); }
-  }
+  for (const p of parts) if (p.type === 'spark') { const k = 1 - p.life / p.max; ctx.strokeStyle = p.hot ? `rgba(255,${170 + 60 * k | 0},80,${k})` : `rgba(220,235,255,${k})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.025, p.y - p.vy * 0.025); ctx.stroke(); }
   ctx.restore();
 }
-
-/* ---------- Workbench ---------- */
-function drawBench() {
-  bg(ctx, LW, LH, 0.08, BENCH.cy + 80);
-  // bench top (seen from the front edge)
-  const by = BENCH.cy + 70;
-  let g = ctx.createLinearGradient(0, by - 26, 0, by + 30);
-  g.addColorStop(0, '#6a4a30'); g.addColorStop(0.45, '#4e3420'); g.addColorStop(1, '#2a1a0f');
-  ctx.fillStyle = g; ctx.fillRect(0, by - 26, LW, 56);
-  ctx.strokeStyle = 'rgba(0,0,0,0.25)'; for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.moveTo(0, by - 20 + k * 11); ctx.bezierCurveTo(120, by - 18 + k * 11, 260, by - 22 + k * 11, LW, by - 19 + k * 11); ctx.stroke(); }
-  // tools on the wall
-  ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.lineWidth = 2;
-  label(ctx, '80 · 180 · 320', LW - 18, HUD_H + 24, 'right', 'rgba(185,171,152,0.5)', 10);
-  ctx.lineWidth = 1;
-  drawHandleBody(BENCH.x0, BENCH.cy, BENCH.hs, 0, true);
-  if (state.phase === 'carve') {
-    ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(255,222,165,0.65)'; ctx.lineWidth = 1.2;
-    for (const sgn of [-1, 1]) { ctx.beginPath(); for (let u = 0; u <= HN; u += 1) { const x = BENCH.x0 + u * BENCH.hs, y = BENCH.cy + sgn * handleTarget(u) * BENCH.hs; u ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); }
-    ctx.restore();
-    // over-carved warnings
-    ctx.fillStyle = 'rgba(255,110,80,0.8)';
-    for (let u = 0; u < HN; u++) if (handle.r[u] < handleTarget(u + 0.5) - 0.8) { ctx.fillRect(BENCH.x0 + u * BENCH.hs, BENCH.cy - handle.r[u] * BENCH.hs - 3, BENCH.hs, 2); ctx.fillRect(BENCH.x0 + u * BENCH.hs, BENCH.cy + handle.r[u] * BENCH.hs + 1, BENCH.hs, 2); }
-    label(ctx, 'blade end', BENCH.x0, BENCH.cy + 70, 'left', 'rgba(185,171,152,0.6)', 10);
-    label(ctx, 'pommel', BENCH.x0 + HN * BENCH.hs, BENCH.cy + 70, 'right', 'rgba(185,171,152,0.6)', 10);
-  }
-  // tool following the finger
-  if (benchPtr) {
-    const x = benchPtr.x, y = benchPtr.y;
-    if (state.phase === 'carve') {
-      ctx.save(); ctx.translate(x, y);
-      const gg = ctx.createLinearGradient(0, -3, 0, 3); gg.addColorStop(0, '#d9dde3'); gg.addColorStop(1, '#6d727a');
-      ctx.fillStyle = gg; ctx.fillRect(-40, -2.5, 80, 5);
-      ctx.fillStyle = '#7a5232'; ctx.save(); ctx.translate(-44, 0); ctx.rotate(-0.5); ctx.fillRect(-4, -22, 8, 24); ctx.restore(); ctx.save(); ctx.translate(44, 0); ctx.rotate(0.5); ctx.fillRect(-4, -22, 8, 24); ctx.restore();
-      ctx.restore();
-    } else if (state.phase === 'sand') {
-      ctx.fillStyle = '#5c4a35'; ctx.fillRect(x - 32, y - 18, 64, 12);
-      ctx.fillStyle = ['#b9905e', '#c8b48a', '#d8cfb8'][state.grit]; ctx.fillRect(x - 32, y - 6, 64, 6);
-    } else if (state.phase === 'oil') {
-      ctx.fillStyle = '#d8c9a8'; ctx.beginPath(); ctx.ellipse(x, y, 26, 16, 0.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(120,80,30,0.35)'; ctx.beginPath(); ctx.ellipse(x + 4, y + 4, 16, 9, 0.2, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-}
-/* the handle as a turned body: radius profile, wood grain, knife marks, sanding sheen, oil */
-function drawHandleBody(x0, cy, hs, angle, onBench) {
-  const w = WOODS[state.wood];
-  ctx.save();
-  ctx.translate(x0, cy); ctx.rotate(angle);
-  if (onBench) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(HN * hs / 2, 64, HN * hs * 0.55, 8, 0, 0, Math.PI * 2); ctx.fill(); }
-  const path = () => {
-    ctx.beginPath();
-    for (let u = 0; u < HN; u++) { const x = u * hs; u ? ctx.lineTo(x, -handle.r[u] * hs) : ctx.moveTo(x, -handle.r[u] * hs); }
-    ctx.lineTo(HN * hs, -handle.r[HN - 1] * hs * 0.9);
-    ctx.lineTo(HN * hs, handle.r[HN - 1] * hs * 0.9);
-    for (let u = HN - 1; u >= 0; u--) ctx.lineTo(u * hs, handle.r[u] * hs);
-    ctx.closePath();
-  };
-  path(); ctx.fillStyle = w.base; ctx.fill();
-  ctx.save(); path(); ctx.clip();
-  const oilAvg = avgArr(handle.oil);
-  // grain along the length
-  for (let k = 0; k < 16; k++) {
-    const p = SPECK[k * 5 + 3], yy = (p[0] - 0.5) * 34 * hs, amp = (1 + p[1] * 2) * hs * 0.5;
-    ctx.strokeStyle = w.dark; ctx.globalAlpha = 0.25 + p[2] * 0.3; ctx.lineWidth = 0.8 + p[2];
-    ctx.beginPath(); for (let x = 0; x <= HN * hs; x += 6) { const y = yy + Math.sin(x * 0.03 + k) * amp; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
-  // per-column: oil darkening, knife facets, roughness
-  for (let u = 0; u < HN; u++) {
-    const r = handle.r[u] * hs, x = u * hs;
-    if (handle.oil[u] > 0) { ctx.fillStyle = `rgba(50,22,8,${0.4 * handle.oil[u]})`; ctx.fillRect(x, -r, hs + 0.5, 2 * r); }
-    if (handle.marks[u] > 0.05 && u % 4 === 0) {
-      ctx.strokeStyle = `rgba(255,236,200,${0.3 * handle.marks[u]})`; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x, -r + 1); ctx.lineTo(x + hs * 3, -r * 0.55); ctx.moveTo(x, r - 1); ctx.lineTo(x + hs * 3, r * 0.55); ctx.stroke();
-    }
-    const rough = 1 - handle.smooth[u];
-    if (rough > 0.1 && u % 2 === 0) { ctx.strokeStyle = `rgba(255,230,200,${0.12 * rough})`; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(x, -r); ctx.lineTo(x + 1.5, -r - 1.8 * rough); ctx.moveTo(x + 1, r); ctx.lineTo(x + 2, r + 1.5 * rough); ctx.stroke(); }
-  }
-  // roundness: lit top, shaded bottom, plus sheen from sanding and oil
-  const g = ctx.createLinearGradient(0, -17 * hs, 0, 17 * hs);
-  g.addColorStop(0, 'rgba(255,240,215,0.25)'); g.addColorStop(0.3, 'rgba(255,255,255,0)'); g.addColorStop(0.7, 'rgba(0,0,0,0.12)'); g.addColorStop(1, 'rgba(0,0,0,0.5)');
-  ctx.fillStyle = g; ctx.fillRect(0, -17 * hs, HN * hs, 34 * hs);
-  for (let u = 0; u < HN; u++) {
-    const shine = handle.smooth[u] * (0.35 + 0.65 * handle.oil[u]);
-    if (shine < 0.05) continue;
-    const r = handle.r[u] * hs;
-    ctx.fillStyle = `rgba(255,248,230,${0.28 * shine})`; ctx.fillRect(u * hs, -r * 0.62, hs + 0.5, r * 0.14);
-  }
-  ctx.restore();
-  ctx.restore();
-  void oilAvg;
-}
-
-/* ---------- Fit & showcase: blade seen from above with the handle on ---------- */
-function bladeOutline(x0, y0, sc) {
-  let x = x0, y = y0, ang = Math.PI; const top = [], bot = [], spineP = [];
-  for (let k = 0; k < NS(); k++) {
-    ang -= bar.bE[k]; const h = bar.wd[k] / 2 * sc;
-    const nx = -Math.sin(ang), ny = Math.cos(ang);
-    top.push([x - nx * h, y - ny * h]); bot.push([x + nx * h, y + ny * h]); spineP.push([x, y]);
-    x += Math.cos(ang) * bar.dl[k] * sc; y += Math.sin(ang) * bar.dl[k] * sc;
-  }
-  top.push([x, y]); bot.push([x, y]);
-  return { top, bot, spineP };
-}
-function drawBladeTop(x0, y0, sc) {
-  const o = bladeOutline(x0, y0, sc);
-  const path = () => { ctx.beginPath(); o.top.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); for (let i = o.bot.length - 1; i >= 0; i--) ctx.lineTo(o.bot[i][0], o.bot[i][1]); ctx.closePath(); };
-  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 6;
-  path(); ctx.fillStyle = state.hardened ? '#5d636d' : '#6a6a6a'; ctx.fill(); ctx.restore();
-  ctx.save(); path(); ctx.clip();
-  const ys = o.top.map(p => p[1]).concat(o.bot.map(p => p[1])), yMin = Math.min(...ys), yMax = Math.max(...ys);
-  const g = ctx.createLinearGradient(0, yMin, 0, yMax);
-  g.addColorStop(0, 'rgba(255,255,255,0.35)'); g.addColorStop(0.45, 'rgba(255,255,255,0.05)'); g.addColorStop(0.55, 'rgba(0,0,0,0.15)'); g.addColorStop(1, 'rgba(0,0,0,0.45)');
-  ctx.fillStyle = g; ctx.fillRect(0, yMin, LW, yMax - yMin);
-  // temper tint toward the thin tip
-  const tip = o.top[o.top.length - 1];
-  const tg = ctx.createRadialGradient(tip[0], tip[1], 2, tip[0], tip[1], 90 * sc);
-  tg.addColorStop(0, 'rgba(90,110,190,0.35)'); tg.addColorStop(0.5, 'rgba(190,130,70,0.2)'); tg.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = tg; ctx.fillRect(0, yMin, LW, yMax - yMin);
-  speckle(ctx, Math.min(...o.top.map(p => p[0])), yMin, LW, yMax - yMin, 160, 0.06, 0.2);
-  ctx.restore();
-  ctx.strokeStyle = 'rgba(235,240,248,0.75)'; ctx.lineWidth = 0.9;
-  ctx.beginPath(); o.top.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
-  ctx.beginPath(); o.bot.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
-  for (let k = 0; k < NS(); k++) if (bar.crack[k]) { ctx.strokeStyle = '#0d0605'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(o.top[k][0], o.top[k][1]); ctx.lineTo(lerp(o.top[k][0], o.bot[k][0], 0.4), lerp(o.top[k][1], o.bot[k][1], 0.4)); ctx.stroke(); }
-}
-function drawAssembly(cx, cy, sc, angle, slide) {
-  // blade: tang end at the guard position, handle extends to the right
-  const guardX = guardXFor(cx, sc);
-  ctx.save();
-  // guard sits where the tang meets the blade
-  const tangLen = Math.min(TANG, barLen());
-  const bladeX0 = guardX + tangLen * sc;
-  drawBladeTop(bladeX0, cy, sc);
-  // brass guard
-  const gg = ctx.createLinearGradient(0, cy - 22 * sc, 0, cy + 22 * sc); gg.addColorStop(0, '#f0cf7a'); gg.addColorStop(0.5, '#c79a3e'); gg.addColorStop(1, '#7a5a20');
-  ctx.fillStyle = gg; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(guardX - 3 * sc, cy - 21 * sc, 6 * sc, 42 * sc, 2 * sc) : ctx.rect(guardX - 3 * sc, cy - 21 * sc, 6 * sc, 42 * sc); ctx.fill();
-  // handle
-  ctx.translate(guardX, cy); ctx.rotate(angle); ctx.translate(-guardX, -cy);
-  drawHandleBody(guardX + 3 * sc + slide * 60, cy, sc, 0, false);
-  ctx.restore();
-  return guardX;
-}
-function rivetScreen(k) {
-  const sc = fitScale(), cx = LW / 2, cy = LH * 0.4;
-  const guardX = guardXFor(cx, sc);
-  const u = 25 + k * 30, a = state.fitAngle;
-  return { x: guardX + Math.cos(a) * (3 * sc + u * sc), y: cy + Math.sin(a) * (3 * sc + u * sc) };
-}
-// the guard sits so blade (tip to guard) plus handle is centred
-const guardXFor = (cx, sc) => cx + ((BLADE_END - TANG) - (BLADE_END - TANG + HN) / 2) * sc;
-const fitScale = () => Math.min(1.15, (LW - 24) / (BLADE_END + HN + 10));
-function drawFit() {
-  bg(ctx, LW, LH, 0.08, LH * 0.62);
-  const spot = ctx.createRadialGradient(LW / 2, LH * 0.4, 10, LW / 2, LH * 0.4, LW * 0.7);
-  spot.addColorStop(0, 'rgba(255,200,140,0.14)'); spot.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = spot; ctx.fillRect(0, 0, LW, LH);
-  const sc = fitScale(), cy = LH * 0.4;
-  const slide = state.phase === 'fit' ? clamp(1 - state.fitT * 2) : 0;
-  const guardX = drawAssembly(LW / 2, cy, sc, state.fitAngle, slide);
-  // rivets
-  for (let k = 0; k < (state.phase === 'graded' ? 3 : state.rivets); k++) {
-    const p = rivetScreen(k); ctx.fillStyle = '#d9b25a'; ctx.beginPath(); ctx.arc(p.x, p.y, 2.6, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,250,220,0.8)'; ctx.beginPath(); ctx.arc(p.x - 0.8, p.y - 0.8, 1, 0, Math.PI * 2); ctx.fill();
-  }
-  if (state.phase === 'fit' && state.fitStage === 'swing') {
-    ctx.save(); ctx.setLineDash([4, 5]); ctx.strokeStyle = 'rgba(255,222,165,0.5)';
-    ctx.beginPath(); ctx.moveTo(guardX, cy); ctx.lineTo(guardX + HN * sc + 20, cy); ctx.stroke(); ctx.restore();
-  }
-}
-
 function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#16110e'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   const sx = reduceMotion ? 0 : rand(-1, 1) * state.shake, sy = reduceMotion ? 0 : rand(-1, 1) * state.shake;
   ctx.setTransform(DPR * SCALE, 0, 0, DPR * SCALE, DPR * (OFFX + sx * SCALE), DPR * sy * SCALE);
-  if (state.phase === 'forge' || state.phase === 'start') { drawForge(); drawParticles(); drawProfiles(); }
-  else if (state.phase === 'carve' || state.phase === 'sand' || state.phase === 'oil' || state.phase === 'wood') { drawBench(); drawParticles(); }
-  else { drawFit(); drawParticles(); }
-  drawHud();
-  if (state.phase === 'forge' && state.hint) {
-    ctx.font = '13px "Source Serif 4", Georgia, serif';
-    const w = Math.min(LW - 24, ctx.measureText(state.hint).width + 24);
-    ctx.fillStyle = 'rgba(16,12,10,0.75)'; ctx.fillRect(LW / 2 - w / 2, HUD_H - 8, w, 24);
-    ctx.fillStyle = '#ebe2d5'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(state.hint, LW / 2, HUD_H + 4, LW - 30);
+  drawRoom(); drawBoard(); drawStation(); drawPieces(); drawTools(); drawParticles();
+  if (state.hint && state.phase === 'work') {
+    ctx.font = '12.5px "Source Serif 4", Georgia, serif';
+    const w = Math.min(LW - 16, ctx.measureText(state.hint).width + 22);
+    ctx.fillStyle = 'rgba(16,12,10,0.8)'; ctx.fillRect(LW / 2 - w / 2, FLOOR_Y - 30, w, 24);
+    ctx.fillStyle = '#ebe2d5'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(state.hint, LW / 2, FLOOR_Y - 18, LW - 26);
   }
-  for (const f of floats) { ctx.globalAlpha = clamp(f.t / 0.4); label(ctx, f.text, f.x, f.y - (1.3 - f.t) * 16, 'center', f.col, 13); }
+  for (const f of floats) { ctx.globalAlpha = clamp(f.t / 0.4); label(ctx, f.text, f.x, f.y - (1.6 - f.t) * 12, 'center', f.col, 12); }
   ctx.globalAlpha = 1;
 }
 
 /* ===================== Start / loop ===================== */
-function drawOrderPreview(cv, curved) {
-  const w = cv.clientWidth || 300, h = 54, dpr = Math.min(2, window.devicePixelRatio || 1);
-  cv.width = w * dpr; cv.height = h * dpr;
-  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const sc = (w - 20) / (BLADE_END + 60);
-  let x = w - 10 - 50 * sc, y = h / 2 + (curved ? 6 : 0), ang = Math.PI; const top = [], bot = [];
-  c.fillStyle = '#6b4129'; c.fillRect(x, y - 6, 50 * sc, 12);
-  for (let a = TANG; a <= BLADE_END; a += 2) {
-    ang -= (curved && a > 90 ? CURVE_TARGET / (BLADE_END - 90) : 0) * 2;
-    const hw = target(a).wd / 2 * sc, nx = -Math.sin(ang), ny = Math.cos(ang);
-    top.push([x - nx * hw, y - ny * hw]); bot.push([x + nx * hw, y + ny * hw]);
-    x += Math.cos(ang) * 2 * sc; y += Math.sin(ang) * 2 * sc;
-  }
-  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#e4e7ec'); g.addColorStop(1, '#7a7f88');
-  c.fillStyle = g; c.beginPath(); top.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); for (let i = bot.length - 1; i >= 0; i--) c.lineTo(bot[i][0], bot[i][1]); c.closePath(); c.fill();
-}
-function startOrder(kind) {
-  sfx.unlock();
-  state.order = kind;
-  Object.assign(state, { phase: 'forge', strikes: 0, heats: 0, cracks: 0, hardened: false, fire: C.fireBase, quenchArm: 0, view: false, fitAngle: 0, fitScore: 0, rivets: 0 });
-  parts = []; floats = []; hold = null; anim = null;
-  resetBar(); resetHandle();
-  document.getElementById('start').classList.add('hidden');
-  document.getElementById('grade').classList.add('hidden');
-  hideSheet();
-  syncControls();
-}
-const ORDERS = [
-  { id: 'straight', name: 'Straight dagger', desc: 'A plain, symmetrical blade. Good first job.' },
-  { id: 'curved', name: 'Curved dagger', desc: 'The same blade with a gentle sweep. Curve it on edge over the horn.' },
-];
-for (const o of ORDERS) {
-  const b = document.createElement('button'); b.className = 'order';
-  const cv = document.createElement('canvas'); b.appendChild(cv);
-  const t = document.createElement('div'); t.innerHTML = `<div class="nm">${o.name}</div><div class="ds">${o.desc}</div>`; b.appendChild(t);
-  b.addEventListener('click', () => startOrder(o.id));
-  document.getElementById('orders').appendChild(b);
-  requestAnimationFrame(() => drawOrderPreview(cv, o.id === 'curved'));
-}
-document.getElementById('gAgain').addEventListener('click', () => {
-  document.getElementById('grade').classList.add('hidden');
-  state.phase = 'start';
-  document.getElementById('start').classList.remove('hidden');
-});
-document.getElementById('gView').addEventListener('click', () => { state.view = true; document.getElementById('grade').classList.add('hidden'); });
-
-window.addEventListener('resize', () => { layout(); benchLayout(); });
-computeTargetVolume();
-layout(); resetBar(); resetHandle(); benchLayout();
+document.getElementById('bStart').addEventListener('click', () => { sfx.unlock(); document.getElementById('start').classList.add('hidden'); state.phase = 'work'; newJob(); });
+document.getElementById('gAgain').addEventListener('click', () => { document.getElementById('grade').classList.add('hidden'); state.phase = 'work'; newJob(); });
+document.getElementById('gBack').addEventListener('click', () => { document.getElementById('grade').classList.add('hidden'); state.phase = 'work'; });
+window.addEventListener('resize', layout);
+layout();
 let last = performance.now();
-function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  update(dt); draw();
-  requestAnimationFrame(frame);
-}
+function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(frame); }
 requestAnimationFrame(frame);
-window.__dagger = { C, state, bar, handle, doStrike, tierNow, bladeScore, curveScore, carveScore, startOrder, startQuench, moveBar, pumpBellows, enterSand, enterOil, enterFit, enterCarve, benchStroke, BENCH: () => BENCH, geo: () => ({ FACE_Y, FACE_L, FACE_R, HORN_X, SCALE, OFFX, LH }), spine, segTop, fitTap, POWER_TIERS };
+window.__wb = { C, state, hm, saw, pieces: () => pieces, accuracy, spawn, strike, placeRivet, geo: () => ({ SCALE, OFFX, LH, BOARD, FIRE, ANVIL_Y, ANVIL_L, ANVIL_R, WHEEL, FLOOR_Y }), tryRest, columns, toWorld, lowestPoint, area };
 
 </script>
 </body>

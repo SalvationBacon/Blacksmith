@@ -1,9 +1,17 @@
 # Ember & Anvil
 
-A single-file mobile web game about hand-forging a dagger. Open `index.html` in a browser. There's no build step and nothing to install.
+A single-file mobile web game about hand-forging. Open `index.html` in a browser. There's no build step and nothing to install.
 
-**Loop:** take an order (straight or curved dagger), heat the bar in the furnace, and shape it on the anvil seen side-on. Press and hold on the bar to wind up the hammer, then let go. The longer you hold, the heavier the blow, and letting go while the ring glows gives a clean blow. Drag sideways to slide the bar, turn it a quarter to work the width, and curve it over the horn. Quench it while it still glows, then carve, sand, oil and fit the handle, and get your grade.
+**The order:** match the chalk drawing of a dagger: an iron blade and an ash grip, riveted together.
 
-All tuning values are in the `CONFIG` object at the top of the game script. You can also override any of them from the URL without editing the file, for example `index.html?hammerPower=2&coolRate=0.025`.
+- **Move** pieces by dragging them. **Turn** a piece with the knob above it, or twist with two fingers (right-drag with a mouse).
+- **Heat** the iron by holding it in front of the fire until it glows.
+- **Forge:** stand the hot metal on the anvil, grab the hammer and swing it down. The metal squashes where it's hit and spreads sideways, and faster swings move more. Lay the bar on its side and work along the top to draw it out longer.
+- **Check** by laying pieces on the board. Accuracy shows at the top.
+- **Saw** the branch: rest the blade on the wood and drag back and forth until it cuts through.
+- **Grind** the edge by pressing the blade against the stone.
+- **Rivet** where the grip and blade overlap, then hand it over.
 
-`concepts/forge-concepts.html` is the concept page this demo was built from.
+All tuning values are in the `CONFIG` object at the top of the game script. You can also override any of them from the URL, for example `index.html?hammerPower=5&coolRate=0.03`.
+
+Earlier versions are kept in `prototypes/`, and the concept page is in `concepts/`.
