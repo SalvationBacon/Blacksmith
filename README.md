@@ -2,7 +2,7 @@
 
 A single-file mobile web game about hand-forging. Open `index.html` in a browser. There's no build step and nothing to install.
 
-**The order:** match the chalk drawing of a dagger: an iron blade and an ash grip, riveted together.
+**Orders:** pick a dagger, a hatchet or a sickle, then match its chalk drawing: iron parts forged by hand, ash parts sawn to size, riveted together.
 
 - **Move** pieces by dragging them. **Turn** a piece with the knob above it, or twist with two fingers (right-drag with a mouse).
 - **Heat** the iron once by holding it in front of the fire until it glows. It stays hot while you work, but cools when you lay it on the board to check the fit (set `stayHot: false` to make it cool everywhere).

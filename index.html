@@ -68,6 +68,10 @@
   td.v { text-align: right; font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; }
   .dim { color: var(--ash-dim); }
   .btns { display: flex; gap: 8px; } .btns button { flex: 1; }
+  .orders { display: grid; gap: 8px; }
+  .order { display: grid; gap: 2px; text-align: left; background: var(--iron-2); color: var(--ash); box-shadow: inset 0 0 0 1px var(--line); text-transform: none; letter-spacing: 0; font-family: var(--body); font-weight: 400; padding: 10px 12px; }
+  .order .nm { font-family: var(--display); font-size: 20px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; color: #ffcf8a; }
+  .order .ds { font-size: 13px; color: var(--ash-dim); }
 </style>
 </head>
 <body>
@@ -98,8 +102,9 @@
 <div id="start" class="overlay">
   <div class="card">
     <div class="mark">Ember &amp; Anvil · workbench</div>
-    <h1>Order: a <span>dagger</span></h1>
-    <p>Match the chalk drawing on the board: an iron blade and an ash grip, riveted together. Everything is done by hand.</p>
+    <h1>Pick an <span>order</span></h1>
+    <p>Match the chalk drawing on the board: iron parts forged by hand, ash parts sawn to size, riveted together.</p>
+    <div id="orders" class="orders"></div>
     <ul>
       <li><b>Move</b> pieces by dragging them. <b>Turn</b> a piece with the ↻ knob above it, or twist with two fingers.</li>
       <li><b>Heat</b> the iron by holding it in front of the fire until it glows. It stays hot while you work, but cools when you lay it on the board to check it, so reheat it after.</li>
@@ -110,18 +115,17 @@
       <li><b>Grind</b> the edge by pressing the blade against the stone.</li>
       <li><b>Rivet</b> the grip and blade where they overlap, lay it on the board and hand it over.</li>
     </ul>
-    <button id="bStart">Start the order</button>
   </div>
 </div>
 
 <div id="grade" class="overlay hidden">
   <div class="card">
-    <div class="mark">Order · dagger</div>
+    <div class="mark" id="gMark">Order</div>
     <div class="stars" id="gStars"></div>
     <h1 id="gTitle" style="font-size:32px"></h1>
     <p id="gFlavor"></p>
     <table id="gTable"></table>
-    <div class="btns"><button id="gAgain">New order</button><button id="gBack" class="alt">Keep working</button></div>
+    <div class="btns"><button id="gAgain">Next order</button><button id="gBack" class="alt">Keep working</button></div>
   </div>
 </div>
 
@@ -383,7 +387,7 @@ const CONFIG = {
   liftSpring:    150,   // how fast the hammer rises with your finger (lower = heavier)
   dropSpring:    330,   // how hard it follows you down
   hammerDamping: 19,
-  bendPower:     0.16,  // radians a full swing bends metal hanging past the anvil edge
+  bendPower:     0.11,  // radians a full swing bends metal hanging past the anvil edge
   dragWidth:     14,    // px beside the hammer face that get dragged down with a blow (softer, more clay-like edges)
   // Grindstone and saw
   grindRate:     1.6,   // how fast the stone eats metal where it touches
@@ -420,29 +424,55 @@ function layout() {
   FLOOR_Y = LH - trayH;
   BOARD = { x: 8, y: 48, w: 150, h: Math.min(300, FLOOR_Y - 330) };
   FIRE = { x: 176, y: BOARD.y + 120, w: 210, h: 70 };
-  ANVIL_S = 0.62; ANVIL_Y = FLOOR_Y - 142 * ANVIL_S - 4;
-  ANVIL_L = 236; ANVIL_R = ANVIL_L + 150 * ANVIL_S;
+  ANVIL_S = 0.86; ANVIL_Y = FLOOR_Y - 142 * ANVIL_S - 4;
+  ANVIL_L = 200; ANVIL_R = ANVIL_L + 150 * ANVIL_S;
   WHEEL = { x: (ANVIL_L + ANVIL_R) / 2, y: ANVIL_Y + 30, r: 52 };
   WORK_TOP = 44;
 }
 
-/* ===================== The order: a dagger drawn in chalk ===================== */
-// target silhouette in board space, tip up. Blade is metal, grip is wood.
-function boardTarget() {
-  const cx = BOARD.x + BOARD.w / 2, top = BOARD.y + 18;
-  const bladeLen = Math.min(150, BOARD.h * 0.55), gripLen = Math.min(78, BOARD.h * 0.3), hw = 13;
-  return { cx, top, bladeLen, gripLen, hw, guardY: top + bladeLen, gripTop: top + bladeLen + 6 };
+/* ===================== Orders, drawn in chalk ===================== */
+// Each order is a set of parts drawn in a 150 x 300 box (scaled to the board). Each part has a material.
+function daggerBlade() {
+  const pts = [], cx = 75, top = 18, len = 150, hw = 13, wAt = s => s < 0.28 ? hw * Math.pow(Math.sin(s / 0.28 * Math.PI / 2), 0.8) : hw * (1 - 0.1 * (s - 0.28));
+  for (let s = 0; s <= 1.0001; s += 0.04) pts.push([cx - wAt(s), top + s * len]);
+  for (let s = 1; s >= -0.0001; s -= 0.04) pts.push([cx + wAt(s), top + s * len]);
+  return pts;
 }
-function inBlade(px, py) {
-  const t = boardTarget(), s = (py - t.top) / t.bladeLen;
-  if (s < 0 || s > 1) return false;
-  const w = s < 0.28 ? t.hw * Math.pow(Math.sin(s / 0.28 * Math.PI / 2), 0.8) : t.hw * (1 - 0.1 * (s - 0.28));
-  return Math.abs(px - t.cx) <= w;
+function sickleBlade() {
+  const cx = 84, cy = 128, R = 60, out = [], inn = [];
+  for (let t = 0; t <= 1.0001; t += 0.04) {
+    const a = Math.PI + t * (Math.PI + 0.35), ri = R - 13 * Math.pow(1 - t, 0.9);
+    out.push([cx + Math.cos(a) * R, cy + Math.sin(a) * R]); inn.push([cx + Math.cos(a) * ri, cy + Math.sin(a) * ri]);
+  }
+  return out.concat(inn.reverse());
 }
-function inGrip(px, py) {
-  const t = boardTarget();
-  return py >= t.gripTop && py <= t.gripTop + t.gripLen && Math.abs(px - t.cx) <= 7;
+const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+const ORDERS = {
+  dagger: { name: 'Dagger', desc: 'A straight blade and a grip. Draw the bar out long.', ingot: [46, 58],
+    parts: [{ kind: 'metal', label: 'iron', poly: daggerBlade(), lx: 92, ly: 90 }, { kind: 'wood', label: 'ash', poly: rect(68, 174, 82, 252), lx: 88, ly: 214 }],
+    marks: [[75, 186], [75, 216]] },
+  hatchet: { name: 'Hatchet', desc: 'A flared axe head on a long haft. Spread the bit wide.', ingot: [44, 54],
+    parts: [{ kind: 'metal', label: 'iron', poly: [[92, 46], [92, 80], [66, 78], [46, 92], [24, 110], [17, 72], [22, 32], [44, 48], [66, 48]], lx: 98, ly: 64 },
+            { kind: 'wood', label: 'ash', poly: rect(68, 46, 82, 286), lx: 88, ly: 200 }],
+    marks: [[79, 56], [79, 70]] },
+  sickle: { name: 'Sickle', desc: 'A curved blade on a short handle. Draw it out, then bend it over the anvil edge.', ingot: [32, 60],
+    parts: [{ kind: 'metal', label: 'iron', poly: sickleBlade(), lx: 102, ly: 50 }, { kind: 'wood', label: 'ash', poly: rect(20, 122, 34, 226), lx: 40, ly: 190 }],
+    marks: [[27, 134], [27, 150]] },
+};
+let partsCache = null;
+function boardMap() { const sc = Math.min(BOARD.w / 150, BOARD.h / 300); return { sc, ox: BOARD.x + (BOARD.w - 150 * sc) / 2, oy: BOARD.y + (BOARD.h - 300 * sc) / 2 }; }
+function orderParts() {
+  const key = `${state.order},${BOARD.x},${BOARD.y},${BOARD.w},${BOARD.h}`;
+  if (partsCache && partsCache.key === key) return partsCache.parts;
+  const { sc, ox, oy } = boardMap(), O = ORDERS[state.order];
+  const parts = O.parts.map(pt => {
+    const w = pt.poly.map(([x, y]) => [ox + x * sc, oy + y * sc]);
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of w) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    return { kind: pt.kind, label: pt.label, pts: w, box: { x0, x1, y0, y1 }, lx: ox + pt.lx * sc, ly: oy + pt.ly * sc };
+  });
+  partsCache = { key, parts }; return parts;
 }
+function partAt(x, y) { const parts = orderParts(); for (let i = 0; i < parts.length; i++) { const b = parts[i].box; if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1 && insidePts(parts[i].pts, x, y)) return i; } return -1; }
 
 /* ===================== Pieces: flat plates of metal or wood on a fine grid ===================== */
 const CELL = 1.5;         // px per grid cell (finer = smoother outlines)
@@ -511,7 +541,7 @@ function groupOf(pc) { return pieces.filter(p => p.group === pc.group); }
 /* Metal is a smooth outline of many points (a polygon in the piece's own frame), so it bends
    and spreads like clay instead of moving squares around. */
 function makeMetal(wPx, hPx, x, y) {
-  const pc = { id: nextId++, kind: 'metal', poly: [], gflag: [], x, y, ang: 0, T: 0.05, group: 0, resting: false, ver: 0, cut: null, cols: null, colsKey: '', wkey: '', wpts: null };
+  const pc = { id: nextId++, kind: 'metal', poly: [], gflag: [], marks: [], x, y, ang: 0, T: 0.05, group: 0, resting: false, ver: 0, cut: null, cols: null, colsKey: '', wkey: '', wpts: null };
   pc.group = pc.id;
   const r = 3, hw = wPx / 2, hh = hPx / 2;
   // rounded rectangle, clockwise on screen
@@ -584,6 +614,7 @@ function worldBox(p) { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const 
 /* ===================== State ===================== */
 const state = {
   phase: 'start',      // start | work | graded
+  order: 'dagger',
   tool: 'hammer',      // hammer | ball | saw | grind | rivet
   shake: 0, hitStop: 0, time: 0, strikes: 0, selected: null,
   stock: { ingot: 1, branch: 1, rivet: 2 },
@@ -609,7 +640,7 @@ function spawn(kind) {
   if (state.stock[kind] <= 0) { say('None left for this job', LW / 2, FIRE.y + FIRE.h + 44); return; }
   state.stock[kind]--;
   let pc;
-  if (kind === 'ingot') { pc = makeMetal(46, 58, 262, FIRE.y + 34); pc.T = 0.05; say('Iron bar: heat it in the fire', LW / 2, FIRE.y + FIRE.h + 44); }
+  if (kind === 'ingot') { const [iw, ih] = ORDERS[state.order].ingot; pc = makeMetal(iw, ih, 262, FIRE.y + 34); pc.T = 0.05; say('Iron bar: heat it in the fire', LW / 2, FIRE.y + FIRE.h + 44); }
   else { pc = makePiece('wood', 150, 14, 290, FIRE.y - 40, Math.ceil(190 / CELL)); pc.ang = 0; say('Ash branch: saw a grip to length', LW / 2, FIRE.y + FIRE.h + 44); }
   state.selected = pc;
   sfx.clink(); syncTray();
@@ -680,7 +711,8 @@ function bendPoly(pc, hx, angle) {
   const right = hx > ANVIL_R, ex = right ? ANVIL_R : ANVIL_L, ey = ANVIL_Y, zone = 7;
   const w = worldPts(pc);
   // the farther out you strike, the more leverage
-  const reach = Math.abs(hx - ex), th = angle * clamp(reach / 30, 0.25, 1.4) * (right ? 1 : -1);
+  const reach = Math.abs(hx - ex); if (reach < 6) return false;
+  const th = angle * clamp(reach / 30, 0.3, 1.2) * (right ? 1 : -1);
   if (Math.abs(th) < 1e-3) return false;
   const out = w.map(([x, y]) => {
     const d = right ? x - ex : ex - x;
@@ -720,7 +752,15 @@ function squashPoly(pc, hx, depth, half, round) {
   for (let q = ih + 1; q < n; q++) Xs[q] = Xs[q - 1] + dx / sOf(x0 + (q - 0.5) * dx);
   for (let q = ih - 1; q >= 0; q--) Xs[q] = Xs[q + 1] - dx / sOf(x0 + (q + 0.5) * dx);
   const fwd = x => { const f = (x - x0) / dx, q = Math.floor(f); if (q < 0) return Xs[0] + (x - x0); if (q >= n - 1) return Xs[n - 1] + (x - (x0 + (n - 1) * dx)); return lerp(Xs[q], Xs[q + 1], f - q); };
-  const out = w.map(([x, y]) => [fwd(x), y >= yb - 0.01 ? y : yb - (yb - y) * sOf(x)]);
+  const mapPt = ([x, y]) => [fwd(x), y >= yb - 0.01 ? y : yb - (yb - y) * sOf(x)];
+  const out = w.map(mapPt);
+  // hammer marks: existing ones move with the metal, and this blow leaves a new dent under the face
+  const c0 = Math.cos(pc.ang), s0 = Math.sin(pc.ang);
+  const toW = ([lx, ly]) => [pc.x + lx * c0 - ly * s0, pc.y + lx * s0 + ly * c0];
+  const toL = ([x, y]) => { const dx = x - pc.x, dy = y - pc.y; return [dx * c0 + dy * s0, -dx * s0 + dy * c0]; };
+  pc.marks = pc.marks.map(mk => { const [x, y] = mapPt(toW(mk)); const [lx, ly] = toL([x, y]); return [lx, ly, mk[2]]; });
+  const topHit = topAt(hx); if (topHit !== undefined) { const [lx, ly] = toL([fwd(hx) + rand(-half * 0.4, half * 0.4), (yb - (yb - topHit) * sOf(hx)) + rand(3, 7)]); pc.marks.push([lx, ly, round ? 2.5 : 4 + Math.random() * 2]); }
+  if (pc.marks.length > 60) pc.marks.shift();
   smoothNear(out, fwd(hx), half + 16, 2, 0.35);
   setFromWorld(pc, out);
   pc.poly = remesh(pc.poly, pc.gflag);
@@ -803,11 +843,30 @@ function lowestOverFace(pc) {
   for (const p of groupOf(pc)) for (const q of samplePts(p)) if (q[0] >= ANVIL_L - 2 && q[0] <= ANVIL_R + 2 && (!best || q[1] > best[1])) best = q;
   return best;
 }
+// centre of mass of a group (by area)
+function massCenter(pc) {
+  let ax = 0, ay = 0, at = 0;
+  for (const p of groupOf(pc)) {
+    if (p.poly) { const w = worldPts(p); let a = 0, cx = 0, cy = 0; for (let i = 0, j = w.length - 1; i < w.length; j = i++) { const f = w[j][0] * w[i][1] - w[i][0] * w[j][1]; a += f; cx += (w[j][0] + w[i][0]) * f; cy += (w[j][1] + w[i][1]) * f; } if (a < 0) { a = -a; cx = -cx; cy = -cy; } if (a > 1e-6) { ax += cx / 3; ay += cy / 3; at += a; } }
+    else { const pts = samplePts(p); for (const [x, y] of pts) { ax += x * 4.5; ay += y * 4.5; at += 4.5; } }
+  }
+  return at ? [ax / at, ay / at] : [pc.x, pc.y];
+}
+// rest it on the anvil like a real object: drop onto the face, then tip over until its weight sits between its supports
 function settle(pc) {
   if (!pc.resting) return;
-  const lp = lowestOverFace(pc); if (!lp) { for (const p of groupOf(pc)) p.resting = false; return; }
-  const dy = ANVIL_Y - lp[1];
-  for (const p of groupOf(pc)) p.y += dy;
+  for (let iter = 0; iter < 90; iter++) {
+    const lp = lowestOverFace(pc); if (!lp) { for (const p of groupOf(pc)) p.resting = false; return; }
+    const dy = ANVIL_Y - lp[1];
+    for (const p of groupOf(pc)) p.y += dy;
+    let cmin = 1e9, cmax = -1e9, pl = null, pr = null;
+    for (const p of groupOf(pc)) for (const q of samplePts(p)) if (q[0] >= ANVIL_L - 2 && q[0] <= ANVIL_R + 2 && q[1] > ANVIL_Y - 1.5) { if (q[0] < cmin) { cmin = q[0]; pl = q; } if (q[0] > cmax) { cmax = q[0]; pr = q; } }
+    const [gx] = massCenter(pc);
+    if (gx >= cmin - 1 && gx <= cmax + 1) return;
+    if (gx < ANVIL_L - 2 || gx > ANVIL_R + 2) { for (const p of groupOf(pc)) p.resting = false; say('It would tip off the anvil', gx, ANVIL_Y - 40); return; }
+    const left = gx < cmin, pivot = left ? pl : pr;
+    rotateGroup(pc, left ? -0.025 : 0.025, [pivot[0], pivot[1]]);
+  }
 }
 function tryRest(pc) {
   const lp = state.tool !== 'grind' ? lowestOverFace(pc) : null;
@@ -843,7 +902,7 @@ function updateGrind(dt) {
         if (d >= WHEEL.r || d < 0.01) return;
         // the stone wears the touching skin away a little each frame
         const nd = Math.min(WHEEL.r, d + C.grindRate * dt * 2);
-        q[0] = WHEEL.x + dxw / d * nd; q[1] = WHEEL.y + dyw / d * nd; pc.gflag[i] = 1; any = true; touched += 0.05;
+        q[0] = WHEEL.x + dxw / d * nd; q[1] = WHEEL.y + dyw / d * nd; pc.gflag[i] = 1; any = true; touched += 0.05; state.grindPoint = [q[0], q[1]];
       });
       if (any) { setFromWorld(pc, w); pc.poly = remesh(pc.poly, pc.gflag); changed(pc); }
       void lim; continue;
@@ -860,7 +919,9 @@ function updateGrind(dt) {
   }
   if (touched > 0.004) {
     // sparks fly off the stone in the direction it spins
-    for (let n = 0; n < 3; n++) parts.push({ type: 'spark', x: WHEEL.x - WHEEL.r * 0.7 + rand(-6, 6), y: WHEEL.y - WHEEL.r * 0.7 + rand(-6, 6), vx: rand(-320, -120), vy: rand(-60, 160), life: 0, max: rand(0.2, 0.5), hot: true });
+    const cp = state.grindPoint || [WHEEL.x - WHEEL.r * 0.7, WHEEL.y - WHEEL.r * 0.7];
+    for (let n = 0; n < 4; n++) { const tx = -(cp[1] - WHEEL.y), ty = cp[0] - WHEEL.x, L = Math.hypot(tx, ty) || 1, sp = rand(140, 360); parts.push({ type: 'spark', x: cp[0] + rand(-3, 3), y: cp[1] + rand(-3, 3), vx: -tx / L * sp + rand(-40, 40), vy: -ty / L * sp + rand(-40, 40), life: 0, max: rand(0.2, 0.5), hot: true }); }
+    state.grindGlow = 1;
     if (Math.random() < 0.3) vibrate(4);
   }
   return touched * 10;
@@ -934,19 +995,18 @@ function rivetWorld(r) { const pc = r.pc; return toWorld(pc, r.loc[0], r.loc[1])
 
 /* ===================== Accuracy against the chalk drawing ===================== */
 function accuracy(step = 2) {
-  let inter = 0, uni = 0, bladeMetal = 0, bladeAll = 0, gripWood = 0, gripAll = 0;
-  // only test pieces whose box actually covers the point
+  const parts = orderParts(), stats = parts.map(() => ({ all: 0, ok: 0 }));
+  let inter = 0, uni = 0;
   const cand = pieces.map(pc => ({ pc, b: worldBox(pc) })).filter(({ b }) => b.x1 > BOARD.x && b.x0 < BOARD.x + BOARD.w && b.y1 > BOARD.y && b.y0 < BOARD.y + BOARD.h);
   for (let y = BOARD.y; y < BOARD.y + BOARD.h; y += step) for (let x = BOARD.x; x < BOARD.x + BOARD.w; x += step) {
     let metal = false, wood = false;
     for (const { pc, b } of cand) { if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) continue; if (massAt(pc, x, y) > 0.5) { if (pc.kind === 'metal') metal = true; else wood = true; } }
-    const b = inBlade(x, y), g = inGrip(x, y), covered = metal || wood, tgt = b || g;
+    const pi = partAt(x, y), covered = metal || wood, tgt = pi >= 0;
     if (covered && tgt) inter++;
     if (covered || tgt) uni++;
-    if (b) { bladeAll++; if (metal) bladeMetal++; }
-    if (g) { gripAll++; if (wood) gripWood++; }
+    if (tgt) { stats[pi].all++; if (parts[pi].kind === 'metal' ? metal : wood) stats[pi].ok++; }
   }
-  return { acc: uni ? inter / uni : 0, blade: bladeAll ? bladeMetal / bladeAll : 0, grip: gripAll ? gripWood / gripAll : 0 };
+  return { acc: uni ? inter / uni : 0, parts: parts.map((p, i) => ({ label: p.kind === 'metal' ? 'Iron part' : 'Wood part', frac: stats[i].all ? stats[i].ok / stats[i].all : 0 })) };
 }
 function onBoard(pc) { const pts = samplePts(pc); if (!pts.length) return false; let inside = 0; for (const [x, y] of pts) if (x > BOARD.x && x < BOARD.x + BOARD.w && y > BOARD.y && y < BOARD.y + BOARD.h) inside++; return inside / pts.length > 0.6; }
 function edgeSharpness() {
@@ -972,7 +1032,7 @@ document.getElementById('bIngot').addEventListener('click', () => { sfx.unlock()
 document.getElementById('bBranch').addEventListener('click', () => { sfx.unlock(); spawn('branch'); });
 document.getElementById('bMirror').addEventListener('click', () => {
   const pc = state.selected; if (!pc) return;
-  if (pc.poly) { pc.poly = pc.poly.map(([x, y]) => [-x, y]).reverse(); pc.gflag.reverse(); changed(pc); settle(pc); sfx.clink(); return; }
+  if (pc.poly) { pc.poly = pc.poly.map(([x, y]) => [-x, y]).reverse(); pc.gflag.reverse(); pc.marks = pc.marks.map(([x, y, r]) => [-x, y, r]); changed(pc); settle(pc); sfx.clink(); return; }
   const G = pc.G;
   for (const arr of [pc.m, pc.ground]) for (let j = 0; j < G; j++) for (let i = 0; i < G / 2; i++) { const a = j * G + i, b = j * G + G - 1 - i; const t = arr[a]; arr[a] = arr[b]; arr[b] = t; }
   changed(pc); settle(pc); sfx.clink();
@@ -986,7 +1046,7 @@ document.getElementById('bDone').addEventListener('click', () => {
   showGrade();
 });
 document.getElementById('bRestart').addEventListener('click', () => { sfx.unlock(); newJob(); });
-function say(text, x, y, col = '#ebe2d5') { floats.push({ text, x: clamp(x, 90, LW - 90), y, t: 1.6, col }); }
+function say(text, x, y, col = '#ebe2d5') { let yy = y; while (floats.some(f => Math.abs(f.y - yy) < 15 && f.t > 0.3)) yy += 16; floats.push({ text, x: clamp(x, 90, LW - 90), y: yy, t: 1.8, col }); }
 function vibrate(ms) { if (C.haptics && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} }
 
 const TIERS = [[0.9, 5, 'Masterwork'], [0.8, 4, 'Fine work'], [0.7, 3, 'Good enough'], [0.5, 2, 'Rough'], [0, 1, 'Not accepted']];
@@ -994,15 +1054,15 @@ function showGrade() {
   const a = accuracy(), edge = edgeSharpness();
   const score = a.acc * 0.8 + edge * 0.2;
   const tier = TIERS.find(t => score >= t[0] * (t[0] >= 0.7 ? 1 : 1));
-  const accepted = a.acc >= C.accuracyNeeded && a.blade > 0.6 && a.grip > 0.5;
+  const accepted = a.acc >= C.accuracyNeeded && a.parts.every(p => p.frac > 0.5);
   state.phase = 'graded';
   document.getElementById('gStars').innerHTML = [1, 2, 3, 4, 5].map(k => `<span class="${k <= (accepted ? tier[1] : 1) ? '' : 'off'}">★</span>`).join('');
   document.getElementById('gTitle').textContent = accepted ? tier[2] : 'Not accepted';
-  document.getElementById('gFlavor').textContent = accepted ? 'The customer turns it in the light and nods.' : `The customer needs ${Math.round(C.accuracyNeeded * 100)}% accuracy, a metal blade and a wooden grip.`;
+  document.getElementById('gFlavor').textContent = accepted ? 'The customer turns it in the light and nods.' : `The customer needs ${Math.round(C.accuracyNeeded * 100)}% accuracy, with each part in the right material.`;
+  document.getElementById('gMark').textContent = 'Order · ' + ORDERS[state.order].name.toLowerCase();
   document.getElementById('gTable').innerHTML = `
     <tr><td>Accuracy</td><td class="v">${Math.round(a.acc * 100)}% <span class="dim">(needs ${Math.round(C.accuracyNeeded * 100)}%)</span></td></tr>
-    <tr><td>Blade in metal</td><td class="v">${Math.round(a.blade * 100)}%</td></tr>
-    <tr><td>Grip in wood</td><td class="v">${Math.round(a.grip * 100)}%</td></tr>
+    ${a.parts.map(p => `<tr><td>${p.label} in the right material</td><td class="v">${Math.round(p.frac * 100)}%</td></tr>`).join('')}
     <tr><td>Edge ground</td><td class="v">${Math.round(edge * 100)}%</td></tr>
     <tr><td>Hammer blows</td><td class="v">${state.strikes}</td></tr>`;
   document.getElementById('grade').classList.remove('hidden');
@@ -1145,6 +1205,7 @@ function update(dt) {
   for (const p of parts) { p.life += dt; if (p.type === 'spark') p.vy += 700 * dt; else if (p.type === 'dust') p.vy += 60 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
   parts = parts.filter(p => p.life < p.max);
   state.shake *= Math.exp(-dt * 18);
+  state.grindGlow = (state.grindGlow || 0) * Math.exp(-dt * 10);
   if (state.phase !== 'work') return;
   if (state.hitStop > 0) { state.hitStop -= dt; return; }
   // heat: metal in front of the fire heats, elsewhere it cools
@@ -1223,22 +1284,18 @@ function drawBoard() {
   const g = ctx.createLinearGradient(B.x, B.y, B.x + B.w, B.y + B.h); g.addColorStop(0, '#2f3431'); g.addColorStop(1, '#232725');
   ctx.fillStyle = g; ctx.fillRect(B.x, B.y, B.w, B.h);
   speckle(ctx, B.x, B.y, B.w, B.h, 160, 0.05, 0.08);
-  // chalk drawing of the dagger
-  const t = boardTarget();
-  ctx.save(); ctx.strokeStyle = 'rgba(236,232,220,0.75)'; ctx.lineWidth = 1.4; ctx.setLineDash([]);
-  ctx.beginPath();
-  for (let s = 0; s <= 1.0001; s += 0.02) { const y = t.top + s * t.bladeLen, w = s < 0.28 ? t.hw * Math.pow(Math.sin(s / 0.28 * Math.PI / 2), 0.8) : t.hw * (1 - 0.1 * (s - 0.28)); s ? ctx.lineTo(t.cx - w, y) : ctx.moveTo(t.cx - w, y); }
-  for (let s = 1; s >= -0.0001; s -= 0.02) { const y = t.top + s * t.bladeLen, w = s < 0.28 ? t.hw * Math.pow(Math.sin(s / 0.28 * Math.PI / 2), 0.8) : t.hw * (1 - 0.1 * (s - 0.28)); ctx.lineTo(t.cx + w, y); }
-  ctx.closePath(); ctx.stroke();
-  ctx.strokeRect(t.cx - 7, t.gripTop, 14, t.gripLen);
-  ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(t.cx - 22, t.gripTop + 10); ctx.lineTo(t.cx + 22, t.gripTop + 10); ctx.stroke();
+  // chalk drawing of the order
+  const parts = orderParts(), { sc, ox, oy } = boardMap();
+  ctx.save(); ctx.strokeStyle = 'rgba(236,232,220,0.78)'; ctx.lineWidth = 1.4; ctx.lineJoin = 'round';
+  for (const pt of parts) { ctx.beginPath(); pt.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.stroke(); }
   ctx.fillStyle = 'rgba(236,232,220,0.85)';
-  for (const yy of [t.gripTop + 12, t.gripTop + t.gripLen * 0.55]) { ctx.beginPath(); ctx.arc(t.cx, yy, 2, 0, Math.PI * 2); ctx.fill(); }
+  for (const [mx, my] of ORDERS[state.order].marks) { ctx.beginPath(); ctx.arc(ox + mx * sc, oy + my * sc, 2, 0, Math.PI * 2); ctx.fill(); }
   ctx.restore();
-  ctx.font = '11px "Caveat", "Comic Sans MS", cursive'; ctx.fillStyle = 'rgba(236,232,220,0.7)'; ctx.textAlign = 'left';
-  ctx.fillText('iron', t.cx + 16, t.top + t.bladeLen * 0.5);
-  ctx.fillText('ash', t.cx + 12, t.gripTop + t.gripLen * 0.5);
-  ctx.fillText('rivets', t.cx + 12, t.gripTop + 14);
+  ctx.font = '12px "Caveat", "Comic Sans MS", cursive'; ctx.fillStyle = 'rgba(236,232,220,0.72)'; ctx.textAlign = 'left';
+  for (const pt of parts) ctx.fillText(pt.label, pt.lx, pt.ly);
+  ctx.fillText('rivets', ox + ORDERS[state.order].marks[0][0] * sc + 8, oy + ORDERS[state.order].marks[0][1] * sc - 6);
+  ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(236,232,220,0.55)';
+  ctx.fillText(ORDERS[state.order].name.toLowerCase(), BOARD.x + BOARD.w / 2, BOARD.y + BOARD.h - 8);
 }
 function drawStation() {
   if (state.tool === 'grind') {
@@ -1254,6 +1311,12 @@ function drawStation() {
     for (let k = 0; k < 12; k++) { ctx.rotate(Math.PI / 6); ctx.beginPath(); ctx.moveTo(W.r * 0.25, 0); ctx.lineTo(W.r * 0.95, 0); ctx.stroke(); }
     ctx.restore();
     ctx.fillStyle = '#2b2d31'; ctx.beginPath(); ctx.arc(W.x, W.y, 7, 0, Math.PI * 2); ctx.fill();
+    if (state.grindGlow > 0.02 && state.grindPoint) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const [gx, gy] = state.grindPoint, gg = ctx.createRadialGradient(gx, gy, 0, gx, gy, 18);
+      gg.addColorStop(0, `rgba(255,200,120,${0.6 * state.grindGlow})`); gg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = gg; ctx.fillRect(gx - 18, gy - 18, 36, 36); ctx.restore();
+    }
     return;
   }
   drawAnvil(ctx, ANVIL_L, ANVIL_Y, ANVIL_S, 'real', { x: (ANVIL_L + ANVIL_R) / 2, t: Math.max(0, ...pieces.filter(p => p.resting && p.kind === 'metal').map(p => p.T)) });
@@ -1324,6 +1387,34 @@ function drawMetal(pc) {
     hg.addColorStop(1, `rgba(${hot[0] * 0.8 | 0},${hot[1] * 0.6 | 0},${hot[2] * 0.6 | 0},${hot[3] * 0.92})`);
     ctx.fillStyle = hg; ctx.fillRect(minX - 2, minY - 2, maxX - minX + 4, maxY - minY + 4);
   }
+  // rounded edge: a darker band just inside the outline, and a soft highlight on the upper-left
+  ctx.lineJoin = 'round';
+  smoothPath(w); ctx.strokeStyle = hot[3] > 0.3 ? 'rgba(120,30,0,0.28)' : 'rgba(10,12,16,0.38)'; ctx.lineWidth = 7; ctx.stroke();
+  ctx.save(); ctx.translate(-1.2, -1.2); smoothPath(w); ctx.strokeStyle = hot[3] > 0.3 ? 'rgba(255,245,210,0.22)' : 'rgba(255,255,255,0.16)'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
+  // hammer dimples
+  const c0 = Math.cos(pc.ang), s0 = Math.sin(pc.ang);
+  for (const [lx, ly, r] of pc.marks) {
+    const mx = pc.x + lx * c0 - ly * s0, my = pc.y + lx * s0 + ly * c0;
+    ctx.strokeStyle = hot[3] > 0.3 ? 'rgba(255,250,225,0.28)' : 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(mx, my, r * 1.4, r, 0, Math.PI * 0.9, Math.PI * 1.7); ctx.stroke();
+    ctx.strokeStyle = hot[3] > 0.3 ? 'rgba(110,30,0,0.3)' : 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.ellipse(mx, my, r * 1.4, r, 0, Math.PI * -0.1, Math.PI * 0.7); ctx.stroke();
+  }
+  // ground edges: a wide polished band with fine scratches from the stone
+  const nG = w.length;
+  for (let i = 0; i < nG; i++) {
+    if (!(pc.gflag[i] && pc.gflag[(i + 1) % nG])) continue;
+    const a = w[i], b = w[(i + 1) % nG];
+    ctx.strokeStyle = 'rgba(214,222,232,0.85)'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+  }
+  for (let i = 0; i < nG; i += 2) {
+    if (!(pc.gflag[i] && pc.gflag[(i + 1) % nG])) continue;
+    const a = w[i], b = w[(i + 1) % nG], ex = b[0] - a[0], ey = b[1] - a[1], L = Math.hypot(ex, ey) || 1;
+    const px = -ey / L, py = ex / L, k = SPECK[i % SPECK.length];
+    ctx.strokeStyle = `rgba(120,128,140,${0.35 + 0.3 * k[0]})`; ctx.lineWidth = 0.6;
+    ctx.beginPath(); ctx.moveTo(a[0] + px * (1 + k[1] * 3), a[1] + py * (1 + k[1] * 3)); ctx.lineTo(a[0] + ex * 2.5 + px * (1.5 + k[1] * 3), a[1] + ey * 2.5 + py * (1.5 + k[1] * 3)); ctx.stroke();
+  }
   ctx.restore();
   // rim: light catching the upper edges, shadow on the lower, bright where it has been ground
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -1332,7 +1423,7 @@ function drawMetal(pc) {
   for (let i = 0; i < n; i++) {
     const a = w[i], b = w[(i + 1) % n], nx = b[1] - a[1], ny = -(b[0] - a[0]), L = Math.hypot(nx, ny) || 1;
     const lit = (-nx / L * 0.6 - ny / L * 0.8);
-    if (pc.gflag[i] && pc.gflag[(i + 1) % n]) { ctx.strokeStyle = 'rgba(235,242,250,0.95)'; ctx.lineWidth = 1.4; }
+    if (pc.gflag[i] && pc.gflag[(i + 1) % n]) { ctx.strokeStyle = 'rgba(250,252,255,1)'; ctx.lineWidth = 1.6; }
     else if (lit > 0.2) { ctx.strokeStyle = `rgba(255,255,255,${0.35 * lit * (hot[3] > 0.3 ? 0.6 : 1)})`; ctx.lineWidth = 1; }
     else continue;
     ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
@@ -1359,7 +1450,7 @@ function drawPieces() {
   }
   for (const r of rivets) { const [x, y] = rivetWorld(r); ctx.fillStyle = '#d9b25a'; ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = 'rgba(255,250,220,0.8)'; ctx.beginPath(); ctx.arc(x - 1, y - 1, 1.1, 0, Math.PI * 2); ctx.fill(); }
   const sel = state.selected;
-  if (sel && pieces.includes(sel) && state.phase === 'work') {
+  if (sel && pieces.includes(sel) && state.phase === 'work' && state.tool !== 'rivet') {
     const kp = knobPos(sel);
     if (kp) { ctx.strokeStyle = 'rgba(255,214,150,0.85)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(kp.x, kp.y, 11, 0, Math.PI * 2); ctx.stroke(); label(ctx, '↻', kp.x, kp.y + 1, 'center', 'rgba(255,214,150,0.95)', 14); }
   }
@@ -1372,6 +1463,17 @@ function drawTools() {
     headAt(hm.x, hm.y, a, info);
   }
   if (state.tool === 'saw') {
+    // where the saw will cut: a dashed line through the wood under the blade
+    for (const pc of pieces) {
+      if (pc.kind !== 'wood' || pc.cut) continue;
+      let top = 1e9, bot = -1e9;
+      for (let y = saw.y + 20; y < saw.y + 160; y += 1.5) if (massAt(pc, saw.x, y) > 0.5) { top = Math.min(top, y); bot = Math.max(bot, y); }
+      if (bot < top) continue;
+      ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(255,236,190,0.9)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(saw.x, top - 4); ctx.lineTo(saw.x, bot + 4); ctx.stroke(); ctx.restore();
+      label(ctx, 'cut here', saw.x, bot + 14, 'center', 'rgba(255,236,190,0.85)', 10);
+      break;
+    }
     ctx.save(); ctx.translate(saw.x, saw.y);
     ctx.strokeStyle = '#7a5232'; ctx.lineWidth = 5; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(-60, 24); ctx.lineTo(-56, -26); ctx.lineTo(56, -26); ctx.lineTo(60, 24); ctx.stroke();
@@ -1419,8 +1521,13 @@ function draw() {
 }
 
 /* ===================== Start / loop ===================== */
-document.getElementById('bStart').addEventListener('click', () => { sfx.unlock(); document.getElementById('start').classList.add('hidden'); state.phase = 'work'; newJob(); });
-document.getElementById('gAgain').addEventListener('click', () => { document.getElementById('grade').classList.add('hidden'); state.phase = 'work'; newJob(); });
+for (const [id, O] of Object.entries(ORDERS)) {
+  const b = document.createElement('button'); b.className = 'order';
+  b.innerHTML = `<span class="nm">${O.name}</span><span class="ds">${O.desc}</span>`;
+  b.addEventListener('click', () => { sfx.unlock(); state.order = id; partsCache = null; document.getElementById('start').classList.add('hidden'); state.phase = 'work'; newJob(); });
+  document.getElementById('orders').appendChild(b);
+}
+document.getElementById('gAgain').addEventListener('click', () => { document.getElementById('grade').classList.add('hidden'); state.phase = 'start'; document.getElementById('start').classList.remove('hidden'); });
 document.getElementById('gBack').addEventListener('click', () => { document.getElementById('grade').classList.add('hidden'); state.phase = 'work'; });
 window.addEventListener('resize', layout);
 layout();
