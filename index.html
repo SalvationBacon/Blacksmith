@@ -109,7 +109,6 @@
       <li><b>Move</b> pieces by dragging them. <b>Turn</b> a piece with the ↻ knob above it, or twist with two fingers.</li>
       <li><b>Heat</b> the iron by holding it in front of the fire until it glows. It stays hot while you work, but cools when you lay it on the board to check it, so reheat it after.</li>
       <li><b>Forge:</b> stand the hot bar on the anvil, grab the hammer and swing it down. Everything under the hammer face presses down flat and the metal spreads out sideways. Faster swings move more. Work along the top to draw it out, and turn the piece to work corners and edges.</li>
-      <li><b>Bend</b> by letting part of the bar hang past the edge of the anvil and striking the overhang. Bend a little, slide it along, bend again to make a curve.</li>
       <li><b>Check</b> by laying the piece on the board. Accuracy shows at the top.</li>
       <li><b>Saw</b> the branch to length: rest the blade on it and drag back and forth.</li>
       <li><b>Grind</b> the edge by pressing the blade against the stone.</li>
@@ -387,6 +386,7 @@ const CONFIG = {
   liftSpring:    150,   // how fast the hammer rises with your finger (lower = heavier)
   dropSpring:    330,   // how hard it follows you down
   hammerDamping: 19,
+  bending:       false, // bending over the anvil edge (off for now)
   bendPower:     0.11,
   hammerMarks:   false, // draw small dents where the hammer lands  // radians a full swing bends metal hanging past the anvil edge
   dragWidth:     14,    // px beside the hammer face that get dragged down with a blow (softer, more clay-like edges)
@@ -449,16 +449,13 @@ function sickleBlade() {
 }
 const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 const ORDERS = {
-  dagger: { name: 'Dagger', desc: 'A straight blade and a grip. Draw the bar out long.', ingot: [46, 58],
+  dagger: { name: 'Dagger', desc: 'A straight blade and a grip. Draw the bar out long.', ingot: [46, 58], branch: 150,
     parts: [{ kind: 'metal', label: 'iron', poly: daggerBlade(), lx: 92, ly: 90 }, { kind: 'wood', label: 'ash', poly: rect(68, 174, 82, 252), lx: 88, ly: 214 }],
     marks: [[75, 186], [75, 216]] },
-  hatchet: { name: 'Hatchet', desc: 'A flared axe head on a long haft. Spread the bit wide.', ingot: [44, 54],
+  hatchet: { name: 'Hatchet', desc: 'A flared axe head on a long haft. Spread the bit wide.', ingot: [44, 54], branch: 262,
     parts: [{ kind: 'metal', label: 'iron', poly: [[92, 46], [92, 80], [66, 78], [46, 92], [24, 110], [17, 72], [22, 32], [44, 48], [66, 48]], lx: 98, ly: 64 },
             { kind: 'wood', label: 'ash', poly: rect(68, 46, 82, 286), lx: 88, ly: 200 }],
     marks: [[79, 56], [79, 70]] },
-  sickle: { name: 'Sickle', desc: 'A curved blade on a short handle. Draw it out, then bend it over the anvil edge.', ingot: [32, 60],
-    parts: [{ kind: 'metal', label: 'iron', poly: sickleBlade(), lx: 102, ly: 50 }, { kind: 'wood', label: 'ash', poly: rect(20, 122, 34, 226), lx: 40, ly: 190 }],
-    marks: [[27, 134], [27, 150]] },
 };
 let partsCache = null;
 function boardMap() { const sc = Math.min(BOARD.w / 150, BOARD.h / 300); return { sc, ox: BOARD.x + (BOARD.w - 150 * sc) / 2, oy: BOARD.y + (BOARD.h - 300 * sc) / 2 }; }
@@ -642,7 +639,7 @@ function spawn(kind) {
   state.stock[kind]--;
   let pc;
   if (kind === 'ingot') { const [iw, ih] = ORDERS[state.order].ingot; pc = makeMetal(iw, ih, 262, FIRE.y + 34); pc.T = 0.05; say('Iron bar: heat it in the fire', LW / 2, FIRE.y + FIRE.h + 44); }
-  else { pc = makePiece('wood', 150, 14, 290, FIRE.y - 40, Math.ceil(190 / CELL)); pc.ang = 0; say('Ash branch: saw a grip to length', LW / 2, FIRE.y + FIRE.h + 44); }
+  else { const bl = ORDERS[state.order].branch || 150; pc = makePiece('wood', bl, 14, Math.min(LW - bl / 2 - 6, 290), FIRE.y - 40, Math.ceil((bl + 40) / CELL)); pc.ang = 0; say('Ash branch: saw a grip to length', LW / 2, FIRE.y + FIRE.h + 44); }
   state.selected = pc;
   sfx.clink(); syncTray();
 }
@@ -693,7 +690,8 @@ function strike(pc, e) {
   if (pl <= 0.01) { sfx.hit(0, 0.7, false); spawnSparks(x, faceY, 5, false); state.shake = 2; say('Too cold. Heat it in the fire', x, faceY - 30, '#bcd6ff'); vibrate(8); return; }
   const depth = C.hammerPower * e * info.power * pl;
   // past the edge of the face nothing holds the metal up: the blow bends the overhang down around the edge
-  if (pc.poly && pc.resting && (x > ANVIL_R + 1 || x < ANVIL_L - 1)) {
+  if (pc.poly && pc.resting && !C.bending && (x > ANVIL_R + 1 || x < ANVIL_L - 1)) { sfx.hit(0.3, 0.4, true); say('Nothing under it there. Move it over the anvil', x, faceY - 30); return; }
+  if (pc.poly && pc.resting && C.bending && (x > ANVIL_R + 1 || x < ANVIL_L - 1)) {
     if (!bendPoly(pc, x, C.bendPower * e * info.power * pl)) return;
     changed(pc); settle(pc);
     state.hitStop = 0.03 + 0.02 * e; state.shake = 1 + C.shake * e * 0.7;
@@ -1234,7 +1232,7 @@ function update(dt) {
     : metal && metal.T < C.workTemp && !metal.resting ? 'Hold the bar in front of the fire until it glows'
     : metal && metal.T >= C.workTemp && !metal.resting && state.strikes < 3 ? 'Stand it on the anvil, then swing the hammer down onto it'
     : metal && metal.resting && metal.T < C.workTemp ? 'It has cooled. Back to the fire'
-    : (state.tool === 'hammer' || state.tool === 'ball') ? 'Strike to flatten and spread. Strike past the anvil edge to bend it'
+    : (state.tool === 'hammer' || state.tool === 'ball') ? 'Strike to flatten and spread. Work along it to draw it out'
     : state.tool === 'saw' ? 'Rest the blade on the wood and saw back and forth'
     : state.tool === 'grind' ? 'Press the blade edge against the stone'
     : state.tool === 'rivet' ? 'Overlap the grip and the blade, then tap to rivet' : '';
